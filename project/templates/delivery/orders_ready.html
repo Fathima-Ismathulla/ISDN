@@ -1,0 +1,72 @@
+{% extends "partials/base.html" %}
+{% block title %}Orders Ready for Delivery - ISDN{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-box-open me-2"></i>Orders Ready for Delivery</h2>
+        <a href="{{ url_for('delivery.index') }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Back to Deliveries
+        </a>
+    </div>
+    
+    <div class="card">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Order Ref</th>
+                            <th>Customer</th>
+                            <th>RDC</th>
+                            <th>Delivery Address</th>
+                            <th>Total</th>
+                            <th>Status</th>
+                            <th>Date</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for order in orders %}
+                        <tr>
+                            <td><strong>{{ order.order_ref }}</strong></td>
+                            <td>{{ order.user.full_name }}</td>
+                            <td>{{ order.rdc.name }}</td>
+                            <td>{{ order.delivery_address }}</td>
+                            <td>Rs {{ order.total_amount }}</td>
+                            <td>
+                                {% if order.status == 'Pending' %}
+                                <span class="badge bg-secondary">{{ order.status }}</span>
+                                {% elif order.status == 'Confirmed' %}
+                                <span class="badge bg-primary">{{ order.status }}</span>
+                                {% elif order.status == 'Processing' %}
+                                <span class="badge bg-info">{{ order.status }}</span>
+                                {% else %}
+                                <span class="badge bg-warning">{{ order.status }}</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ order.created_at.strftime('%Y-%m-%d') }}</td>
+                            <td>
+                                <a href="{{ url_for('delivery.assign_delivery', order_id=order.order_id) }}" 
+                                   class="btn btn-sm btn-success">
+                                    <i class="fas fa-truck me-1"></i>Assign
+                                </a>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="8" class="text-center py-4">
+                                <div class="text-muted">
+                                    <i class="fas fa-check-circle fa-3x mb-3"></i>
+                                    <p>No orders ready for delivery</p>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

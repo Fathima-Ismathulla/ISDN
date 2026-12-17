@@ -1,0 +1,94 @@
+{% extends "partials/base.html" %}
+{% block title %}Assign Delivery - ISDN{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card">
+                <div class="card-header">
+                    <h4 class="mb-0"><i class="fas fa-truck me-2"></i>Assign Delivery</h4>
+                </div>
+                <div class="card-body">
+                    <!-- Order Summary -->
+                    <div class="alert alert-info mb-4">
+                        <h5>Order Details</h5>
+                        <p class="mb-1"><strong>Order Ref:</strong> {{ order.order_ref }}</p>
+                        <p class="mb-1"><strong>Customer:</strong> {{ order.user.full_name }}</p>
+                        <p class="mb-1"><strong>Delivery Address:</strong> {{ order.delivery_address }}</p>
+                        {% if order.delivery_lat and order.delivery_lng %}
+                        <p class="mb-0"><strong>Coordinates:</strong> {{ order.delivery_lat }}, {{ order.delivery_lng }}</p>
+                        {% else %}
+                        <p class="mb-0 text-warning"><strong>Note:</strong> No coordinates on file - please set below</p>
+                        {% endif %}
+                    </div>
+                    
+                    <form method="POST">
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Select Driver</label>
+                                <select name="driver_id" class="form-select">
+                                    <option value="">-- Select Driver --</option>
+                                    {% for driver in drivers %}
+                                    <option value="{{ driver.driver_id }}">{{ driver.name }} ({{ driver.phone }})</option>
+                                    {% else %}
+                                    <option value="">No drivers available</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Select Vehicle</label>
+                                <select name="vehicle_id" class="form-select">
+                                    <option value="">-- Select Vehicle --</option>
+                                    {% for vehicle in vehicles %}
+                                    <option value="{{ vehicle.vehicle_id }}">{{ vehicle.vehicle_name }} ({{ vehicle.plate_number }})</option>
+                                    {% else %}
+                                    <option value="">No vehicles available</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Scheduled Date</label>
+                                <input type="date" name="scheduled_date" class="form-control" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Scheduled Time</label>
+                                <input type="time" name="scheduled_time" class="form-control">
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">Delivery Notes</label>
+                            <textarea name="notes" class="form-control" rows="3" placeholder="Any special instructions..."></textarea>
+                        </div>
+                        
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Delivery Latitude</label>
+                                <input type="number" step="0.00001" name="delivery_lat" class="form-control" 
+                                       value="{{ order.delivery_lat or '' }}" placeholder="e.g., 6.9271">
+                                <small class="text-muted">Optional: Override coordinates from order</small>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Delivery Longitude</label>
+                                <input type="number" step="0.00001" name="delivery_lng" class="form-control" 
+                                       value="{{ order.delivery_lng or '' }}" placeholder="e.g., 79.8612">
+                            </div>
+                        </div>
+                        
+                        <div class="d-flex justify-content-between">
+                            <a href="{{ url_for('delivery.index') }}" class="btn btn-secondary">Cancel</a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-check me-2"></i>Assign Delivery
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

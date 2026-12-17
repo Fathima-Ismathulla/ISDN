@@ -1,0 +1,68 @@
+<nav class="navbar navbar-expand-lg navbar-light shadow sticky-top" style="background-color: #035353;">
+    <div class="container-fluid">
+        <button class="btn btn-outline-light btn-sm" id="sidebarToggle">
+            <i class="fas fa-bars" style="color: white;"></i>
+        </button>
+        
+        <div class="ms-auto d-flex align-items-center">
+            <div class="dropdown me-3">
+                <a href="#" class="text-white position-relative" id="notifDropdown" data-bs-toggle="dropdown">
+                    <i class="fas fa-bell fa-lg" style="color: white;"></i>
+                    {% set unread_count = current_user.notifications | selectattr('is_read', 'equalto', false) | list | length %}
+                    {% if unread_count > 0 %}
+                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+                        {{ unread_count }}
+                        <span class="visually-hidden">unread notifications</span>
+                    </span>
+                    {% endif %}
+                </a>
+                <ul class="dropdown-menu dropdown-menu-end shadow" aria-labelledby="notifDropdown" style="max-height: 400px; overflow-y: auto;">
+                    <li><h6 class="dropdown-header">Notifications</h6></li>
+                    {% set unread_notifications = current_user.notifications | selectattr('is_read', 'equalto', false) | sort(attribute='created_at', reverse=true) | list %}
+                    {% if unread_notifications %}
+                        {% for notification in unread_notifications[:5] %}
+                        <li>
+                            <a class="dropdown-item fw-bold" href="javascript:void(0)" onclick="markNotificationRead({{ notification.notification_id }})">
+                                <i class="fas fa-info-circle me-2"></i>{{ notification.message }}
+                                <small class="text-muted d-block">{{ notification.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                            </a>
+                        </li>
+                        {% endfor %}
+                        {% if unread_notifications | length > 5 %}
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item text-center small" href="{{ url_for('main.all_notifications') }}">View All {{ unread_notifications | length }} Notifications</a></li>
+                        {% endif %}
+                    {% else %}
+                    <li><span class="dropdown-item text-muted">No new notifications</span></li>
+                    {% endif %}
+                </ul>
+            </div>
+            
+            <div class="d-flex align-items-center me-3">
+                <div class="rounded-circle d-flex align-items-center justify-content-center me-2" style="width: 40px; height: 40px; background-color: rgba(255,255,255,0.2);">
+                    <i class="fas fa-user" style="color: white;"></i>
+                </div>
+                <div>
+                    <div class="text-white fw-medium">{{ current_user.username }}</div>
+                    <div class="" style="color: rgba(255,255,255,0.7);">{{ current_user.role.role_name }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<script>
+function markNotificationRead(notificationId) {
+    fetch('/notifications/mark-read/' + notificationId, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        }
+    }).then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        }
+    });
+}
+</script>

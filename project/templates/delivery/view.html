@@ -1,0 +1,293 @@
+{% extends "partials/base.html" %}
+{% block title %}Delivery Details - ISDN{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-truck me-2"></i>Delivery: {{ delivery.delivery_ref }}</h2>
+        <div>
+            <a href="{{ url_for('delivery.index') }}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Back to List
+            </a>
+        </div>
+    </div>
+    
+    <div class="row">
+        <!-- Map Section -->
+        <div class="col-lg-8 mb-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-map-marker-alt me-2"></i>Live Tracking</h5>
+                </div>
+                <div class="card-body p-0">
+                    <div id="map" style="height: 500px; width: 100%;"></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Details Section -->
+        <div class="col-lg-4 mb-4">
+            <!-- Status Card -->
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h5 class="mb-0">Delivery Status</h5>
+                </div>
+                <div class="card-body">
+                    <h3>
+                        {% if delivery.status == 'Pending' %}
+                        <span class="badge bg-secondary">{{ delivery.status }}</span>
+                        {% elif delivery.status == 'Assigned' %}
+                        <span class="badge bg-primary">{{ delivery.status }}</span>
+                        {% elif delivery.status in ['In Transit', 'Out for Delivery'] %}
+                        <span class="badge bg-info">{{ delivery.status }}</span>
+                        {% elif delivery.status == 'Delivered' %}
+                        <span class="badge bg-success">{{ delivery.status }}</span>
+                        {% elif delivery.status == 'Failed' %}
+                        <span class="badge bg-danger">{{ delivery.status }}</span>
+                        {% else %}
+                        <span class="badge bg-warning">{{ delivery.status }}</span>
+                        {% endif %}
+                    </h3>
+                    
+                    <!-- Update Status Form -->
+                    {% if delivery.status not in ['Delivered', 'Returned'] %}
+                    <form method="POST" action="{{ url_for('delivery.update_status', delivery_id=delivery.delivery_id) }}" class="mt-3">
+                        <label class="form-label">Update Status</label>
+                        <div class="input-group">
+                            <select name="status" class="form-select">
+                                <option value="Pending">Pending</option>
+                                <option value="Assigned">Assigned</option>
+                                <option value="In Transit">In Transit</option>
+                                <option value="Out for Delivery">Out for Delivery</option>
+                                <option value="Delivered">Delivered</option>
+                                <option value="Failed">Failed</option>
+                            </select>
+                            <button type="submit" class="btn btn-primary">Update</button>
+                        </div>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Order Info -->
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h5 class="mb-0">Order Information</h5>
+                </div>
+                <div class="card-body">
+                    <p class="mb-1"><strong>Order Ref:</strong> {{ delivery.order.order_ref }}</p>
+                    <p class="mb-1"><strong>Customer:</strong> {{ delivery.order.user.full_name }}</p>
+                    <p class="mb-1"><strong>Address:</strong> {{ delivery.order.delivery_address }}</p>
+                    <p class="mb-0"><strong>Amount:</strong> Rs {{ delivery.order.total_amount }}</p>
+                </div>
+            </div>
+            
+            <!-- Driver & Vehicle -->
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h5 class="mb-0">Driver & Vehicle</h5>
+                </div>
+                <div class="card-body">
+                    <p class="mb-1"><strong>Driver:</strong> {{ delivery.driver.name if delivery.driver else 'Not assigned' }}</p>
+                    <p class="mb-1"><strong>Phone:</strong> {{ delivery.driver.phone if delivery.driver else '-' }}</p>
+                    <p class="mb-1"><strong>Vehicle:</strong> {{ delivery.vehicle.vehicle_name if delivery.vehicle else 'Not assigned' }}</p>
+                    <p class="mb-0"><strong>Plate:</strong> {{ delivery.vehicle.plate_number if delivery.vehicle else '-' }}</p>
+                </div>
+            </div>
+            
+            <!-- Timing -->
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h5 class="mb-0">Schedule</h5>
+                </div>
+                <div class="card-body">
+                    <p class="mb-1"><strong>Scheduled Date:</strong> {{ delivery.scheduled_date.strftime('%Y-%m-%d') if delivery.scheduled_date else 'Not scheduled' }}</p>
+                    <p class="mb-1"><strong>Scheduled Time:</strong> {{ delivery.scheduled_time or '-' }}</p>
+                    <p class="mb-1"><strong>Picked Up:</strong> {{ delivery.picked_up_at.strftime('%Y-%m-%d %H:%M') if delivery.picked_up_at else '-' }}</p>
+                    <p class="mb-0"><strong>Delivered:</strong> {{ delivery.delivered_at.strftime('%Y-%m-%d %H:%M') if delivery.delivered_at else '-' }}</p>
+                </div>
+            </div>
+            
+            <!-- Update Location -->
+            {% if delivery.status in ['In Transit', 'Out for Delivery'] %}
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h5 class="mb-0">Update Location</h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('delivery.update_location', delivery_id=delivery.delivery_id) }}">
+                        <div class="mb-2">
+                            <label class="form-label">Latitude</label>
+                            <input type="number" step="any" name="latitude" class="form-control" 
+                                   value="{{ delivery.current_lat or '' }}" required>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">Longitude</label>
+                            <input type="number" step="any" name="longitude" class="form-control" 
+                                   value="{{ delivery.current_lng or '' }}" required>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">Address (optional)</label>
+                            <input type="text" name="address" class="form-control">
+                        </div>
+                        <button type="submit" class="btn btn-info w-100">
+                            <i class="fas fa-location-arrow me-2"></i>Update Location
+                        </button>
+                    </form>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    
+    <!-- Location History -->
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0">Location History</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-sm">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Status</th>
+                            <th>Location</th>
+                            <th>Notes</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for update in location_history %}
+                        <tr>
+                            <td>{{ update.timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
+                            <td>{{ update.status or '-' }}</td>
+                            <td>
+                                {% if update.latitude and update.longitude %}
+                                {{ "%.6f"|format(update.latitude) }}, {{ "%.6f"|format(update.longitude) }}
+                                {% endif %}
+                                {% if update.address %}<br><small>{{ update.address }}</small>{% endif %}
+                            </td>
+                            <td>{{ update.notes or '-' }}</td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="4" class="text-center">No location updates yet</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Google Maps API -->
+<script src="https://maps.googleapis.com/maps/api/js?key={{ api_key }}&libraries=places"></script>
+<script>
+let map;
+let originMarker, destinationMarker, driverMarker;
+let routePath;
+
+function initMap() {
+    // Get coordinates
+    const originLat = {{ delivery.origin_lat if delivery.origin_lat else 6.9271 }};
+    const originLng = {{ delivery.origin_lng if delivery.origin_lng else 79.8612 }};
+    const destLat = {{ delivery.destination_lat if delivery.destination_lat else 6.9271 }};
+    const destLng = {{ delivery.destination_lng if delivery.destination_lng else 79.8612 }};
+    const currentLat = {{ delivery.current_lat if delivery.current_lat else 'null' }};
+    const currentLng = {{ delivery.current_lng if delivery.current_lng else 'null' }};
+    
+    // Initialize map
+    map = new google.maps.Map(document.getElementById('map'), {
+        zoom: 12,
+        center: { lat: destLat, lng: destLng }
+    });
+    
+    // Origin marker (Warehouse/RDC)
+    originMarker = new google.maps.Marker({
+        position: { lat: originLat, lng: originLng },
+        map: map,
+        title: 'Warehouse (Origin)',
+        icon: {
+            path: google.maps.SymbolPath.CIRCLE,
+            scale: 10,
+            fillColor: '#4285F4',
+            fillOpacity: 1,
+            strokeColor: '#ffffff',
+            strokeWeight: 2
+        }
+    });
+    
+    // Destination marker
+    destinationMarker = new google.maps.Marker({
+        position: { lat: destLat, lng: destLng },
+        map: map,
+        title: 'Delivery Destination',
+        icon: {
+            path: google.maps.SymbolPath.CIRCLE,
+            scale: 10,
+            fillColor: '#34A853',
+            fillOpacity: 1,
+            strokeColor: '#ffffff',
+            strokeWeight: 2
+        }
+    });
+    
+    // Driver marker (current location)
+    if (currentLat && currentLng) {
+        driverMarker = new google.maps.Marker({
+            position: { lat: currentLat, lng: currentLng },
+            map: map,
+            title: 'Current Location',
+            icon: {
+                url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="#FF5722"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>'),
+                scaledSize: new google.maps.Size(40, 40)
+            }
+        });
+        
+        // Draw route
+        drawRoute(originLat, originLng, destLat, destLng);
+        
+        // Fit bounds
+        const bounds = new google.maps.LatLngBounds();
+        bounds.extend({ lat: originLat, lng: originLng });
+        bounds.extend({ lat: destLat, lng: destLng });
+        bounds.extend({ lat: currentLat, lng: currentLng });
+        map.fitBounds(bounds);
+    } else {
+        // Fit bounds without current location
+        const bounds = new google.maps.LatLngBounds();
+        bounds.extend({ lat: originLat, lng: originLng });
+        bounds.extend({ lat: destLat, lng: destLng });
+        map.fitBounds(bounds);
+    }
+}
+
+function drawRoute(originLat, originLng, destLat, destLng) {
+    const directionsService = new google.maps.DirectionsService();
+    const directionsRenderer = new google.maps.DirectionsRenderer({
+        map: map,
+        suppressMarkers: true,
+        polylineOptions: {
+            strokeColor: '#2196F3',
+            strokeWeight: 4
+        }
+    });
+    
+    const request = {
+        origin: { lat: originLat, lng: originLng },
+        destination: { lat: destLat, lng: destLng },
+        travelMode: google.maps.TravelMode.DRIVING
+    };
+    
+    directionsService.route(request, function(result, status) {
+        if (status == 'OK') {
+            directionsRenderer.setDirections(result);
+        }
+    });
+}
+
+// Initialize map when page loads
+window.onload = initMap;
+</script>
+{% endblock %}

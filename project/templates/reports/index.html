@@ -1,0 +1,98 @@
+{% extends "partials/base.html" %}
+{% block title %}Reports - ISDN{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="mb-0"><i class="fas fa-chart-bar me-2"></i>Reports Dashboard</h2>
+    </div>
+    
+    <div class="row g-4">
+        <!-- Sales Report Card -->
+        <div class="col-md-4">
+            <div class="card h-100 shadow-sm border-0">
+                <div class="card-body">
+                    <div class="d-flex align-items-center mb-3">
+                        <div class="rounded-circle bg-primary bg-opacity-10 p-3 me-3">
+                            <i class="fas fa-shopping-cart fa-2x text-primary"></i>
+                        </div>
+                        <h5 class="card-title mb-0">Sales Report</h5>
+                    </div>
+                    <p class="card-text text-muted">Analyze revenue, orders, and sales trends across different time periods.</p>
+                    <a href="{{ url_for('reports.sales_report') }}" class="btn btn-primary">
+                        <i class="fas fa-chart-line me-2"></i>View Report
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Inventory Report Card -->
+        <div class="col-md-4">
+            <div class="card h-100 shadow-sm border-0">
+                <div class="card-body">
+                    <div class="d-flex align-items-center mb-3">
+                        <div class="rounded-circle bg-success bg-opacity-10 p-3 me-3">
+                            <i class="fas fa-boxes fa-2x text-success"></i>
+                        </div>
+                        <h5 class="card-title mb-0">Inventory Report</h5>
+                    </div>
+                    <p class="card-text text-muted">Track stock levels, movements, and identify low inventory items.</p>
+                    <a href="{{ url_for('reports.inventory_report') }}" class="btn btn-success">
+                        <i class="fas fa-chart-line me-2"></i>View Report
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Delivery Report Card -->
+        <div class="col-md-4">
+            <div class="card h-100 shadow-sm border-0">
+                <div class="card-body">
+                    <div class="d-flex align-items-center mb-3">
+                        <div class="rounded-circle bg-warning bg-opacity-10 p-3 me-3">
+                            <i class="fas fa-truck fa-2x text-warning"></i>
+                        </div>
+                        <h5 class="card-title mb-0">Delivery Performance</h5>
+                    </div>
+                    <p class="card-text text-muted">Monitor delivery success rates, driver performance, and delivery trends.</p>
+                    <a href="{{ url_for('reports.delivery_report') }}" class="btn btn-warning">
+                        <i class="fas fa-chart-line me-2"></i>View Report
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Quick Stats Section -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white py-3">
+                    <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>About Reports</h5>
+                </div>
+                <div class="card-body">
+                    <p>The Reports module provides comprehensive analytics for the IslandLink Sales Distribution Network:</p>
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item bg-transparent">
+                            <i class="fas fa-check-circle text-primary me-2"></i>
+                            <strong>Sales Report:</strong> Track revenue trends, order volumes, top-selling products, and sales performance by RDC.
+                        </li>
+                        <li class="list-group-item bg-transparent">
+                            <i class="fas fa-check-circle text-success me-2"></i>
+                            <strong>Inventory Report:</strong> Monitor stock levels, identify low stock items, track stock movements, and manage transfers.
+                        </li>
+                        <li class="list-group-item bg-transparent">
+                            <i class="fas fa-check-circle text-warning me-2"></i>
+                            <strong>Delivery Performance:</strong> Analyze delivery success rates, driver performance, and delivery trends over time.
+                        </li>
+                    </ul>
+                    <div class="alert alert-info mt-3 mb-0">
+                        <i class="fas fa-info me-2"></i>
+                        Use the filters on each report page to customize the date range and view specific data.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

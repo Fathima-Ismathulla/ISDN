@@ -1,0 +1,97 @@
+{% extends "partials/base.html" %}
+
+{% block title %} - Order {{ order.order_ref }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <a href="{{ url_for('orders.order_history') }}" class="btn btn-outline-secondary btn-sm mb-2">
+                <i class="fas fa-arrow-left me-1"></i> Back to History
+            </a>
+            <h2 class="mb-1">Order {{ order.order_ref }}</h2>
+            <p class="text-muted mb-0">Placed on {{ order.created_at.strftime('%d %B %Y at %H:%M') }}</p>
+        </div>
+        <div>
+            {% set status = order.status %}
+            {% if status == 'Pending' %}
+            <span class="badge bg-warning text-dark fs-6">Pending</span>
+            {% elif status == 'Confirmed' %}
+            <span class="badge bg-info fs-6">Confirmed</span>
+            {% elif status == 'Processing' %}
+            <span class="badge bg-primary fs-6">Processing</span>
+            {% elif status == 'Shipped' %}
+            <span class="badge bg-secondary fs-6">Shipped</span>
+            {% elif status == 'Delivered' %}
+            <span class="badge bg-success fs-6">Delivered</span>
+            {% elif status == 'Cancelled' %}
+            <span class="badge bg-danger fs-6">Cancelled</span>
+            {% else %}
+            <span class="badge bg-secondary fs-6">{{ status }}</span>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3">
+                    <h5 class="mb-0"><i class="fas fa-list me-2"></i>Order Items</h5>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Product</th>
+                                    <th class="text-center">Quantity</th>
+                                    <th class="text-end">Unit Price</th>
+                                    <th class="text-end">Line Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in order.items %}
+                                <tr>
+                                    <td>
+                                        <div class="fw-semibold">{{ item.product.name }}</div>
+                                        <code class="small text-muted">{{ item.product.sku }}</code>
+                                    </td>
+                                    <td class="text-center">{{ item.quantity }}</td>
+                                    <td class="text-end">Rs {{ "{:,.2f}".format(item.unit_price) }}</td>
+                                    <td class="text-end fw-bold">Rs {{ "{:,.2f}".format(item.line_total) }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3">
+                    <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Order Details</h5>
+                </div>
+                <div class="card-body">
+                    <dl class="mb-0">
+                        <dt class="text-muted small">Customer</dt>
+                        <dd>{{ order.user.full_name }}</dd>
+                        <dt class="text-muted small">RDC</dt>
+                        <dd><i class="fas fa-warehouse me-1"></i>{{ order.rdc.name }}</dd>
+                        {% if order.delivery_address %}
+                        <dt class="text-muted small">Delivery Address</dt>
+                        <dd>{{ order.delivery_address }}</dd>
+                        {% endif %}
+                        {% if order.notes %}
+                        <dt class="text-muted small">Notes</dt>
+                        <dd>{{ order.notes }}</dd>
+                        {% endif %}
+                        <dt class="text-muted small mt-2">Order Total</dt>
+                        <dd class="fs-4 fw-bold text-primary mb-0">Rs {{ "{:,.2f}".format(order.total_amount) }}</dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

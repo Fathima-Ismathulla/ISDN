@@ -1,0 +1,327 @@
+<div id="sidebar" class="d-flex flex-column text-white shadow"
+     style="width: 280px; height: 100vh; background-color: #035353; position: fixed; overflow-y: auto; z-index: 1000;">
+    
+    <!-- Brand Logo -->
+    <a href="/" class="d-flex align-items-center mb-3 mb-md-0 me-md-auto text-white text-decoration-none p-3">
+        <i class="fas fa-truck-loading me-2 fs-4"></i>
+        <span class="fs-4 fw-bold">ISDN</span>
+    </a>
+    
+    <hr style="border-color: rgba(255,255,255,0.1);">
+    
+    <ul class="nav nav-pills flex-column mb-auto" style="padding: 0 8px;">
+        
+        <!-- Dashboard - Admin and Manager Only -->
+        {% if current_user.role.role_name in ['Admin', 'Manager'] %}
+        <li class="nav-item">
+            <a href="{{ url_for('dashboard.index') }}" class="nav-link text-white {{ 'active' if request.endpoint == 'dashboard.index' }}">
+                <i class="fas fa-chart-line me-2"></i> Dashboard
+            </a>
+        </li>
+        {% endif %}
+        
+        <!-- Customer Menu -->
+        {% if current_user.role.role_name == 'Customer' %}
+        <li class="nav-item">
+            <a href="{{ url_for('orders.browse_products') }}" class="nav-link text-white">
+                <i class="fas fa-shopping-bag me-2"></i> Browse Products
+            </a>
+        </li>
+        <li class="nav-item">
+            <a href="{{ url_for('orders.cart') }}" class="nav-link text-white">
+                <i class="fas fa-shopping-cart me-2"></i> Cart
+            </a>
+        </li>
+        <li class="nav-item">
+            <a href="{{ url_for('orders.order_history') }}" class="nav-link text-white">
+                <i class="fas fa-history me-2"></i> Order History
+            </a>
+        </li>
+        <li class="nav-item">
+            <a href="{{ url_for('payments.make_payment_page') }}" class="nav-link text-white">
+                <i class="fas fa-credit-card me-2"></i> Payments
+            </a>
+        </li>
+        <li class="nav-item">
+            <a href="{{ url_for('invoices.invoice_list') }}" class="nav-link text-white">
+                <i class="fas fa-file-invoice me-2"></i> Invoices
+            </a>
+        </li>
+        <li class="nav-item">
+            <a href="{{ url_for('orders.order_history') }}" class="nav-link text-white">
+                <i class="fas fa-map-marker-alt me-2"></i> Track Delivery
+            </a>
+        </li>
+        {% endif %}
+        
+        <!-- RDC_Staff Menu -->
+        {% if current_user.role.role_name == 'RDC_Staff' %}
+        <li class="nav-item mt-2">
+            <div class="d-flex align-items-center">
+                <a class="nav-link text-white flex-grow-1" href="#">
+                    <i class="fas fa-shopping-bag me-2"></i> Orders
+                </a>
+                <i class="fas fa-chevron-down float-end p-2" data-bs-toggle="collapse" data-bs-target="#ordersMenu" style="cursor: pointer;"></i>
+            </div>
+            <div class="collapse" id="ordersMenu">
+                <ul class="nav flex-column ms-3">
+                    <li><a href="{{ url_for('orders.process_order') }}" class="nav-link text-white-50">Process Orders</a></li>
+                    <li><a href="{{ url_for('orders.order_history') }}" class="nav-link text-white-50">Order History</a></li>
+                </ul>
+            </div>
+        </li>
+        <li class="nav-item">
+            <div class="d-flex align-items-center">
+                <a class="nav-link text-white flex-grow-1" href="{{ url_for('inventory.view_inventory') }}">
+                    <i class="fas fa-boxes me-2"></i> Inventory
+                </a>
+                <i class="fas fa-chevron-down float-end p-2" data-bs-toggle="collapse" data-bs-target="#inventoryMenuRDC" style="cursor: pointer;"></i>
+            </div>
+            <div class="collapse {{ 'show' if request.endpoint and 'inventory.' in request.endpoint }}" id="inventoryMenuRDC">
+                <ul class="nav flex-column ms-3">
+                    <li><a href="{{ url_for('inventory.view_inventory') }}" class="nav-link text-white-50 {{ 'active' if request.endpoint == 'inventory.view_inventory' }}">View Inventory</a></li>
+                    <li><a href="{{ url_for('inventory.add_stock_page') }}" class="nav-link text-white-50 {{ 'active' if request.endpoint == 'inventory.add_stock_page' }}">Add Stock</a></li>
+                    <li><a href="{{ url_for('inventory.stock_transfers') }}" class="nav-link text-white-50 {{ 'active' if request.endpoint == 'inventory.stock_transfers' }}">Stock Transfers</a></li>
+                </ul>
+            </div>
+        </li>
+        {% endif %}
+        
+        <!-- Logistics Menu -->
+        {% if current_user.role.role_name == 'Logistics' %}
+        <li class="nav-item mt-2">
+            <div class="d-flex align-items-center">
+                <a class="nav-link text-white flex-grow-1" href="#">
+                    <i class="fas fa-truck me-2"></i> Delivery
+                </a>
+                <i class="fas fa-chevron-down float-end p-2" data-bs-toggle="collapse" data-bs-target="#deliveryMenu" style="cursor: pointer;"></i>
+            </div>
+            <div class="collapse" id="deliveryMenu">
+                <ul class="nav flex-column ms-3">
+                    <li><a href="{{ url_for('delivery.orders_ready') }}" class="nav-link text-white-50">Assign Delivery</a></li>
+                    <li><a href="{{ url_for('delivery.index') }}" class="nav-link text-white-50">Delivery Schedule</a></li>
+                    <li><a href="{{ url_for('delivery.index') }}" class="nav-link text-white-50">Track Delivery</a></li>
+                </ul>
+            </div>
+        </li>
+            <a href="{{ url_for('drivers.index') }}" class="nav-link text-white">
+                <i class="fas fa-id-card me-2"></i> Drivers
+            </a>
+        </li>
+        <li class="nav-item">
+            <a href="{{ url_for('vehicles.index') }}" class="nav-link text-white">
+                <i class="fas fa-car me-2"></i> Vehicles
+            </a>
+        </li>
+        {% endif %}
+        
+        <!-- Manager Menu -->
+        {% if current_user.role.role_name == 'Manager' %}
+        <li class="nav-item mt-2">
+            <div class="d-flex align-items-center">
+                <a class="nav-link text-white flex-grow-1" href="#">
+                    <i class="fas fa-chart-bar me-2"></i> Reports
+                </a>
+                <i class="fas fa-chevron-down float-end p-2" data-bs-toggle="collapse" data-bs-target="#mgrReportsMenu" style="cursor: pointer;"></i>
+            </div>
+            <div class="collapse" id="mgrReportsMenu">
+                <ul class="nav flex-column ms-3">
+                    <li><a href="{{ url_for('reports.sales_report') }}" class="nav-link text-white-50">Sales Report</a></li>
+                    <li><a href="{{ url_for('reports.inventory_report') }}" class="nav-link text-white-50">Inventory Report</a></li>
+                    <li><a href="{{ url_for('reports.delivery_report') }}" class="nav-link text-white-50">Delivery Performance</a></li>
+                </ul>
+            </div>
+        </li>
+        <li class="nav-item">
+            <div class="d-flex align-items-center">
+                <a class="nav-link text-white flex-grow-1" href="{{ url_for('inventory.view_inventory') }}">
+                    <i class="fas fa-boxes me-2"></i> Inventory
+                </a>
+                <i class="fas fa-chevron-down float-end p-2" data-bs-toggle="collapse" data-bs-target="#inventoryMenuMgr" style="cursor: pointer;"></i>
+            </div>
+            <div class="collapse {{ 'show' if request.endpoint and 'inventory.' in request.endpoint }}" id="inventoryMenuMgr">
+                <ul class="nav flex-column ms-3">
+                    <li><a href="{{ url_for('inventory.view_inventory') }}" class="nav-link text-white-50 {{ 'active' if request.endpoint == 'inventory.view_inventory' }}">View Inventory</a></li>
+                    <li><a href="{{ url_for('inventory.stock_transfers') }}" class="nav-link text-white-50 {{ 'active' if request.endpoint == 'inventory.stock_transfers' }}">Stock Transfers</a></li>
+                </ul>
+            </div>
+        </li>
+        {% endif %}
+        
+        <!-- Admin Menu - All Options -->
+        {% if current_user.role.role_name == 'Admin' %}
+        <li class="nav-item mt-2">
+            <a class="nav-link text-white" data-bs-toggle="collapse" href="#ordersMenu" role="button" aria-expanded="false">
+                <i class="fas fa-shopping-bag me-2"></i> Orders
+                <i class="fas fa-chevron-down float-end"></i>
+            </a>
+            <div class="collapse" id="ordersMenu">
+                <ul class="nav flex-column ms-3">
+                    <li><a href="{{ url_for('orders.browse_products') }}" class="nav-link text-white-50">Browse Products</a></li>
+                    <li><a href="{{ url_for('orders.cart') }}" class="nav-link text-white-50">Cart</a></li>
+                    <li><a href="{{ url_for('orders.order_history') }}" class="nav-link text-white-50">Order History</a></li>
+                    <li><a href="{{ url_for('orders.process_order') }}" class="nav-link text-white-50">Process Orders</a></li>
+                </ul>
+            </div>
+        </li>
+        
+        <li class="nav-item">
+            <a class="nav-link text-white" data-bs-toggle="collapse" href="#inventoryMenuAdmin" role="button"
+               aria-expanded="{{ 'true' if request.endpoint and 'inventory.' in request.endpoint else 'false' }}">
+                <i class="fas fa-boxes me-2"></i> Inventory
+                <i class="fas fa-chevron-down float-end"></i>
+            </a>
+            <div class="collapse {{ 'show' if request.endpoint and 'inventory.' in request.endpoint }}" id="inventoryMenuAdmin">
+                <ul class="nav flex-column ms-3">
+                    <li><a href="{{ url_for('inventory.view_inventory') }}" class="nav-link text-white-50 {{ 'active' if request.endpoint == 'inventory.view_inventory' }}">View Inventory</a></li>
+                    <li><a href="{{ url_for('inventory.add_stock_page') }}" class="nav-link text-white-50 {{ 'active' if request.endpoint == 'inventory.add_stock_page' }}">Add Stock</a></li>
+                    <li><a href="{{ url_for('inventory.stock_transfers') }}" class="nav-link text-white-50 {{ 'active' if request.endpoint == 'inventory.stock_transfers' }}">Stock Transfers</a></li>
+                </ul>
+            </div>
+        </li>
+        
+        <li class="nav-item">
+            <a class="nav-link text-white" data-bs-toggle="collapse" href="#deliveryMenu" role="button" aria-expanded="false">
+                <i class="fas fa-truck me-2"></i> Delivery
+                <i class="fas fa-chevron-down float-end"></i>
+            </a>
+            <div class="collapse" id="deliveryMenu">
+                <ul class="nav flex-column ms-3">
+                    <li><a href="{{ url_for('delivery.orders_ready') }}" class="nav-link text-white-50">Assign Delivery</a></li>
+                    <li><a href="{{ url_for('delivery.index') }}" class="nav-link text-white-50">Delivery Schedule</a></li>
+                    <li><a href="{{ url_for('delivery.index') }}" class="nav-link text-white-50">Track Delivery</a></li>
+                </ul>
+            </div>
+        </li>
+        
+        <li class="nav-item">
+            <a href="{{ url_for('drivers.index') }}" class="nav-link text-white">
+                <i class="fas fa-id-card me-2"></i> Drivers
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="{{ url_for('vehicles.index') }}" class="nav-link text-white">
+                <i class="fas fa-car me-2"></i> Vehicles
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a class="nav-link text-white" data-bs-toggle="collapse" href="#paymentsMenu" role="button" aria-expanded="false">
+                <i class="fas fa-credit-card me-2"></i> Payments
+                <i class="fas fa-chevron-down float-end"></i>
+            </a>
+            <div class="collapse" id="paymentsMenu">
+                <ul class="nav flex-column ms-3">
+                    <li><a href="{{ url_for('payments.make_payment_page') }}" class="nav-link text-white-50">Make Payment</a></li>
+                    <li><a href="{{ url_for('payments.payment_history') }}" class="nav-link text-white-50">Payment History</a></li>
+                </ul>
+            </div>
+        </li>
+        
+        <li class="nav-item">
+            <a href="{{ url_for('invoices.invoice_list') }}" class="nav-link text-white">
+                <i class="fas fa-file-invoice me-2"></i> Invoices
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <div class="d-flex align-items-center">
+                <a class="nav-link text-white flex-grow-1" href="#">
+                    <i class="fas fa-chart-bar me-2"></i> Reports
+                </a>
+                <i class="fas fa-chevron-down float-end p-2" data-bs-toggle="collapse" data-bs-target="#adminReportsMenu" style="cursor: pointer;"></i>
+            </div>
+            <div class="collapse" id="adminReportsMenu">
+                <ul class="nav flex-column ms-3">
+                    <li><a href="{{ url_for('reports.sales_report') }}" class="nav-link text-white-50">Sales Report</a></li>
+                    <li><a href="{{ url_for('reports.inventory_report') }}" class="nav-link text-white-50">Inventory Report</a></li>
+                    <li><a href="{{ url_for('reports.delivery_report') }}" class="nav-link text-white-50">Delivery Performance</a></li>
+                </ul>
+            </div>
+        </li>
+        
+        <li class="nav-item">
+            <a class="nav-link text-white" data-bs-toggle="collapse" href="#userManagementMenu" role="button" aria-expanded="{{ 'true' if request.endpoint and 'admin.' in request.endpoint else 'false' }}">
+                <i class="fas fa-users me-2"></i> User Management
+                <i class="fas fa-chevron-down float-end"></i>
+            </a>
+            <div class="collapse {{ 'show' if request.endpoint and 'admin.' in request.endpoint }}" id="userManagementMenu">
+                <ul class="nav flex-column ms-3">
+                    <li><a href="{{ url_for('admin.users') }}" class="nav-link text-white-50 {{ 'active' if request.endpoint == 'admin.users' }}">Users</a></li>
+                    <li><a href="{{ url_for('admin.roles') }}" class="nav-link text-white-50 {{ 'active' if request.endpoint == 'admin.roles' }}">Roles</a></li>
+                </ul>
+            </div>
+        </li>
+        
+        {% endif %}
+        
+    </ul>
+    
+    <hr style="border-color: rgba(255,255,255,0.1);">
+    
+    <!-- User Info -->
+    <div class="dropdown p-3">
+        <a href="#" class="d-flex align-items-center text-white text-decoration-none dropdown-toggle" id="dropdownUser1" data-bs-toggle="dropdown" aria-expanded="false">
+            <img src="https://ui-avatars.com/api/?name={{ current_user.username }}&background=008080&color=fff" alt="" width="32" height="32" class="rounded-circle me-2">
+            <strong>{{ current_user.username }}</strong>
+        </a>
+        <ul class="dropdown-menu dropdown-menu-dark text-small shadow" aria-labelledby="dropdownUser1" 
+            style="background-color: #006666; border: none;">
+            <li><a class="dropdown-item text-white" href="#"><i class="fas fa-user me-2"></i>Profile</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item text-white" href="{{ url_for('auth.logout') }}"><i class="fas fa-sign-out-alt me-2"></i>Sign out</a></li>
+        </ul>
+    </div>
+</div>
+
+<style>
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+        width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+        background: #008080; 
+    }
+    ::-webkit-scrollbar-thumb {
+        background: rgba(255,255,255,0.3); 
+        border-radius: 3px;
+    }
+    
+    /* Nav Link Styling */
+    .nav-link {
+        border-radius: 6px;
+        padding: 10px 12px;
+        margin-bottom: 4px;
+        transition: all 0.2s ease;
+    }
+    
+    .nav-link:hover {
+        background-color: rgba(255,255,255,0.1) !important;
+    }
+    
+    .nav-link.active {
+        background-color: rgba(255,255,255,0.2) !important;
+        border-left: 3px solid #fff;
+    }
+    
+    /* Collapse Animation */
+    .collapse {
+        transition: all 0.3s ease;
+    }
+    
+    /* Submenu Indicator */
+    .nav-link[data-bs-toggle="collapse"]::after {
+        content: '';
+        border: solid white;
+        border-width: 0 2px 2px 0;
+        display: inline-block;
+        padding: 2px;
+        transform: rotate(45deg);
+        margin-left: auto;
+    }
+    
+    .nav-link[data-bs-toggle="collapse"][aria-expanded="true"]::after {
+        transform: rotate(-135deg);
+    }
+</style>

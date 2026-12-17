@@ -1,0 +1,893 @@
+{% extends "partials/base.html" %}
+
+{% block title %} - View Inventory{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1">Inventory Overview</h2>
+            <p class="text-muted mb-0">Real-time stock levels across all Regional Distribution Centers</p>
+        </div>
+        <div class="d-flex gap-2">
+            {% if current_user.role.role_name == 'Admin' %}
+            <button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#addRDCModal">
+                <i class="fas fa-warehouse me-1"></i> Add RDC
+            </button>
+            <button class="btn btn-outline-success" data-bs-toggle="modal" data-bs-target="#addCategoryModal">
+                <i class="fas fa-tags me-1"></i> Add Category
+            </button>
+            <button class="btn btn-outline-info text-dark" data-bs-toggle="modal" data-bs-target="#addProductModal">
+                <i class="fas fa-cube me-1"></i> Add Product
+            </button>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                         style="width:48px;height:48px;background:#e8f5e9;">
+                        <i class="fas fa-boxes fa-lg" style="color:#2e7d32;"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Total Items</div>
+                        <div class="fs-4 fw-bold">{{ items|length }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                         style="width:48px;height:48px;background:#fff3e0;">
+                        <i class="fas fa-exclamation-triangle fa-lg" style="color:#e65100;"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Low Stock Alerts</div>
+                        <div class="fs-4 fw-bold text-danger">{{ alert_count }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                         style="width:48px;height:48px;background:#e3f2fd;">
+                        <i class="fas fa-warehouse fa-lg" style="color:#1565c0;"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Active RDCs</div>
+                        <div class="fs-4 fw-bold">{{ rdcs|length }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                         style="width:48px;height:48px;background:#f3e5f5;">
+                        <i class="fas fa-dollar-sign fa-lg" style="color:#7b1fa2;"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Total Value</div>
+                        <div class="fs-4 fw-bold">Rs {{ "{:,.2f}".format(total_value) }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Low Stock Alerts Banner -->
+    {% if active_alerts %}
+    <div class="alert alert-warning border-0 shadow-sm mb-4" role="alert">
+        <div class="d-flex align-items-center mb-2">
+            <i class="fas fa-exclamation-triangle me-2 fa-lg"></i>
+            <strong>Low Stock Alerts ({{ active_alerts|length }})</strong>
+        </div>
+        <div class="row g-2">
+            {% for alert in active_alerts[:6] %}
+            <div class="col-md-4">
+                <div class="bg-white rounded p-2 small">
+                    <i class="fas fa-arrow-down text-danger me-1"></i>
+                    {{ alert.message }}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% if active_alerts|length > 6 %}
+        <div class="mt-2 small text-muted">... and {{ active_alerts|length - 6 }} more alerts</div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Filters -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <form method="GET" action="{{ url_for('inventory.view_inventory') }}" class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">RDC Location</label>
+                    <select name="rdc_id" class="form-select">
+                        <option value="">All RDCs</option>
+                        {% for rdc in rdcs %}
+                        <option value="{{ rdc.rdc_id }}" {{ 'selected' if selected_rdc == rdc.rdc_id }}>
+                            {{ rdc.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Category</label>
+                    <select name="category_id" class="form-select">
+                        <option value="">All Categories</option>
+                        {% for cat in categories %}
+                        <option value="{{ cat.category_id }}" {{ 'selected' if selected_category == cat.category_id }}>
+                            {{ cat.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Search Product</label>
+                    <input type="text" name="search" class="form-control" placeholder="Name or SKU..."
+                           value="{{ search_term }}">
+                </div>
+                <div class="col-md-1">
+                    <div class="form-check mt-4">
+                        <input class="form-check-input" type="checkbox" name="low_stock" value="1"
+                               id="lowStockCheck" {{ 'checked' if low_stock_only }}>
+                        <label class="form-check-label small" for="lowStockCheck">Low stock</label>
+                    </div>
+                </div>
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary flex-grow-1">
+                        <i class="fas fa-filter me-1"></i> Filter
+                    </button>
+                    <a href="{{ url_for('inventory.view_inventory') }}" class="btn btn-outline-secondary">
+                        <i class="fas fa-redo"></i>
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Inventory Table -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+            <h5 class="mb-0">Stock Levels</h5>
+            <span class="badge bg-secondary">{{ items|length }} records</span>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="inventoryTable">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width:50px;">#</th>
+                            <th>SKU</th>
+                            <th>Product</th>
+                            <th>Category</th>
+                            <th>RDC</th>
+                            <th class="text-center">Quantity</th>
+                            <th class="text-center">Reorder Level</th>
+                            <th>Unit Price</th>
+                            <th>Status</th>
+                            <th>Last Updated</th>
+                            <th class="text-center">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if items %}
+                            {% for item in items %}
+                            <tr class="{{ 'table-danger' if item.is_low_stock and item.quantity == 0 else ('table-warning' if item.is_low_stock else '') }}">
+                                <td class="text-muted">{{ loop.index }}</td>
+                                <td><code>{{ item.product.sku }}</code></td>
+                                <td class="fw-semibold">{{ item.product.name }}</td>
+                                <td><span class="badge bg-light text-dark">{{ item.product.category.name }}</span></td>
+                                <td>
+                                    <i class="fas fa-warehouse me-1 text-muted"></i>
+                                    {{ item.rdc.name }}
+                                </td>
+                                <td class="text-center">
+                                    <span class="fw-bold {{ 'text-danger' if item.quantity == 0 else ('text-warning' if item.is_low_stock else 'text-success') }}">
+                                        {{ item.quantity }}
+                                    </span>
+                                    <small class="text-muted">{{ item.product.unit_of_measure }}</small>
+                                </td>
+                                <td class="text-center">{{ item.reorder_level }}</td>
+                                <td>Rs {{ "{:,.2f}".format(item.product.unit_price) }}</td>
+                                <td>
+                                    {% if item.quantity == 0 %}
+                                        <span class="badge bg-danger">Out of Stock</span>
+                                    {% elif item.is_low_stock %}
+                                        <span class="badge bg-warning text-dark">Low Stock</span>
+                                    {% else %}
+                                        <span class="badge bg-success">In Stock</span>
+                                    {% endif %}
+                                </td>
+                                <td class="small text-muted">
+                                    {{ item.last_updated.strftime('%d %b %Y %H:%M') if item.last_updated else '—' }}
+                                </td>
+                                <td class="text-center">
+                                    <button class="btn btn-sm btn-outline-primary" title="View Movement Log"
+                                            onclick="viewMovementLog({{ item.inventory_id }}, '{{ item.product.name }}', '{{ item.rdc.name }}')">
+                                        <i class="fas fa-history"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="11" class="text-center text-muted py-5">
+                                    <i class="fas fa-inbox fa-3x mb-3 d-block"></i>
+                                    No inventory records found. Start by adding RDCs, products, and stock.
+                                </td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Movement Log Modal -->
+<div class="modal fade" id="movementLogModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-history me-2"></i>Stock Movement Log
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted" id="movementLogSubtitle"></p>
+                <div class="table-responsive">
+                    <table class="table table-sm table-striped">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Type</th>
+                                <th>Change</th>
+                                <th>Before</th>
+                                <th>After</th>
+                                <th>Reason</th>
+                                <th>By</th>
+                            </tr>
+                        </thead>
+                        <tbody id="movementLogBody">
+                            <tr><td colspan="7" class="text-center">Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if current_user.role.role_name == 'Admin' %}
+
+<!-- Management Cards Section -->
+<div class="row g-3 mb-4">
+    <!-- RDCs Management -->
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+                <h6 class="mb-0"><i class="fas fa-warehouse me-2 text-primary"></i>RDCs</h6>
+                <span class="badge bg-primary">{{ rdcs|length }}</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="list-group list-group-flush" id="rdcList">
+                    {% for rdc in rdcs %}
+                    <div class="list-group-item d-flex justify-content-between align-items-center py-2 rdc-item" {{ 'style="display:none"' if loop.index0 >= 5 }}>
+                        <div>
+                            <div class="fw-semibold">{{ rdc.name }}</div>
+                            <small class="text-muted">{{ rdc.location }}</small>
+                        </div>
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-primary" title="Edit RDC"
+                                    data-bs-toggle="modal" data-bs-target="#editRDCModal{{ rdc.rdc_id }}">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button class="btn btn-outline-danger" title="Delete RDC"
+                                    data-bs-toggle="modal" data-bs-target="#deleteRDCModal{{ rdc.rdc_id }}">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                    {% endfor %}
+                    {% if not rdcs %}
+                    <div class="list-group-item text-center text-muted py-3">
+                        No RDCs found
+                    </div>
+                    {% endif %}
+                </div>
+                {% if rdcs|length > 5 %}
+                <div class="card-footer bg-white py-2">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <small class="text-muted" id="rdcPageInfo">1-5 of {{ rdcs|length }}</small>
+                        <div>
+                            <button class="btn btn-sm btn-outline-secondary" onclick="changePage('rdc', -1)" id="rdcPrev" disabled>
+                                <i class="fas fa-chevron-left"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline-secondary" onclick="changePage('rdc', 1)" id="rdcNext">
+                                <i class="fas fa-chevron-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Categories Management -->
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+                <h6 class="mb-0"><i class="fas fa-tags me-2 text-success"></i>Categories</h6>
+                <span class="badge bg-success">{{ categories|length }}</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="list-group list-group-flush" id="categoryList">
+                    {% for cat in categories %}
+                    <div class="list-group-item d-flex justify-content-between align-items-center py-2 category-item" {{ 'style="display:none"' if loop.index0 >= 5 }}>
+                        <div>
+                            <div class="fw-semibold">{{ cat.name }}</div>
+                            <small class="text-muted">{{ cat.description or 'No description' }}</small>
+                        </div>
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-primary" title="Edit Category"
+                                    data-bs-toggle="modal" data-bs-target="#editCategoryModal{{ cat.category_id }}">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button class="btn btn-outline-danger" title="Delete Category"
+                                    data-bs-toggle="modal" data-bs-target="#deleteCategoryModal{{ cat.category_id }}">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                    {% endfor %}
+                    {% if not categories %}
+                    <div class="list-group-item text-center text-muted py-3">
+                        No categories found
+                    </div>
+                    {% endif %}
+                </div>
+                {% if categories|length > 5 %}
+                <div class="card-footer bg-white py-2">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <small class="text-muted" id="categoryPageInfo">1-5 of {{ categories|length }}</small>
+                        <div>
+                            <button class="btn btn-sm btn-outline-secondary" onclick="changePage('category', -1)" id="categoryPrev" disabled>
+                                <i class="fas fa-chevron-left"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline-secondary" onclick="changePage('category', 1)" id="categoryNext">
+                                <i class="fas fa-chevron-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Products Management -->
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+                <h6 class="mb-0"><i class="fas fa-cube me-2 text-info"></i>Products</h6>
+                <span class="badge bg-info">{{ products|length }}</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="list-group list-group-flush" id="productList">
+                    {% for prod in products %}
+                    <div class="list-group-item d-flex justify-content-between align-items-center py-2 product-item" {{ 'style="display:none"' if loop.index0 >= 5 }}>
+                        <div>
+                            <div class="fw-semibold">{{ prod.name }}</div>
+                            <small class="text-muted">{{ prod.sku }} | Rs {{ "{:,.2f}".format(prod.unit_price) }}</small>
+                        </div>
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-primary" title="Edit Product"
+                                    data-bs-toggle="modal" data-bs-target="#editProductModal{{ prod.product_id }}">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button class="btn btn-outline-danger" title="Delete Product"
+                                    data-bs-toggle="modal" data-bs-target="#deleteProductModal{{ prod.product_id }}">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                    {% endfor %}
+                    {% if not products %}
+                    <div class="list-group-item text-center text-muted py-3">
+                        No products found
+                    </div>
+                    {% endif %}
+                </div>
+                {% if products|length > 5 %}
+                <div class="card-footer bg-white py-2">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <small class="text-muted" id="productPageInfo">1-5 of {{ products|length }}</small>
+                        <div>
+                            <button class="btn btn-sm btn-outline-secondary" onclick="changePage('product', -1)" id="productPrev" disabled>
+                                <i class="fas fa-chevron-left"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline-secondary" onclick="changePage('product', 1)" id="productNext">
+                                <i class="fas fa-chevron-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add RDC Modal -->
+<div class="modal fade" id="addRDCModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add Regional Distribution Center</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('inventory.add_rdc') }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">RDC Name <span class="text-danger">*</span></label>
+                        <input type="text" name="name" class="form-control" required placeholder="e.g. Colombo Central RDC">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Location <span class="text-danger">*</span></label>
+                        <input type="text" name="location" class="form-control" required placeholder="e.g. 45 Galle Road, Colombo 03">
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Contact Phone</label>
+                            <input type="text" name="contact_phone" class="form-control" placeholder="+94 11 234 5678" pattern="[0-9+\-\s()]*" title="Please enter a valid phone number (numbers, +, -, spaces, and parentheses only)" oninput="this.value = this.value.replace(/[^0-9+\-\s()]/g, '')">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Contact Email</label>
+                            <input type="email" name="contact_email" class="form-control" placeholder="rdc@isdn.lk">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add RDC</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Add Category Modal -->
+<div class="modal fade" id="addCategoryModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add Product Category</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('inventory.add_category') }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Category Name <span class="text-danger">*</span></label>
+                        <input type="text" name="name" class="form-control" required placeholder="e.g. Beverages">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Description</label>
+                        <textarea name="description" class="form-control" rows="2" placeholder="Optional description"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success">Add Category</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Add Product Modal -->
+<div class="modal fade" id="addProductModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add New Product</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('inventory.add_product') }}">
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">SKU <span class="text-danger">*</span></label>
+                            <input type="text" name="sku" class="form-control" required placeholder="e.g. BEV-001">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Category <span class="text-danger">*</span></label>
+                            <select name="category_id" class="form-select" required>
+                                <option value="">Select category</option>
+                                {% for cat in categories %}
+                                <option value="{{ cat.category_id }}">{{ cat.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Product Name <span class="text-danger">*</span></label>
+                        <input type="text" name="name" class="form-control" required placeholder="e.g. Sparkling Water 500ml">
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Unit Price (Rs)</label>
+                            <input type="number" name="unit_price" class="form-control" step="0.01" min="0" value="0">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Unit of Measure</label>
+                            <select name="unit_of_measure" class="form-select">
+                                <option value="units">Units</option>
+                                <option value="cases">Cases</option>
+                                <option value="cartons">Cartons</option>
+                                <option value="kg">Kilograms</option>
+                                <option value="litres">Litres</option>
+                                <option value="bottles">Bottles</option>
+                                <option value="packs">Packs</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Description</label>
+                        <textarea name="description" class="form-control" rows="2" placeholder="Optional description"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-info text-white">Add Product</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit and Delete Modals for RDC, Category, and Product -->
+
+<!-- Edit RDC Modals -->
+{% for rdc in rdcs %}
+<div class="modal fade" id="editRDCModal{{ rdc.rdc_id }}" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Edit RDC: {{ rdc.name }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('inventory.edit_rdc', rdc_id=rdc.rdc_id) }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">RDC Name <span class="text-danger">*</span></label>
+                        <input type="text" name="name" class="form-control" required value="{{ rdc.name }}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Location <span class="text-danger">*</span></label>
+                        <input type="text" name="location" class="form-control" required value="{{ rdc.location }}">
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Contact Phone</label>
+                            <input type="text" name="contact_phone" class="form-control" value="{{ rdc.contact_phone or '' }}" pattern="[0-9+\-\s()]*" title="Please enter a valid phone number (numbers, +, -, spaces, and parentheses only)" oninput="this.value = this.value.replace(/[^0-9+\-\s()]/g, '')">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Contact Email</label>
+                            <input type="email" name="contact_email" class="form-control" value="{{ rdc.contact_email or '' }}">
+                        </div>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="is_active" id="editRDCActive{{ rdc.rdc_id }}" {{ 'checked' if rdc.is_active }}>
+                        <label class="form-check-label" for="editRDCActive{{ rdc.rdc_id }}">Active</label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="deleteRDCModal{{ rdc.rdc_id }}" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title text-danger">Delete RDC</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('inventory.delete_rdc', rdc_id=rdc.rdc_id) }}">
+                <div class="modal-body">
+                    <p>Are you sure you want to delete the RDC <strong>{{ rdc.name }}</strong>?</p>
+                    <p class="text-muted small">This action cannot be undone if the RDC has no inventory or users assigned.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger">Delete</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+<!-- Edit Category Modals -->
+{% for cat in categories %}
+<div class="modal fade" id="editCategoryModal{{ cat.category_id }}" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Edit Category: {{ cat.name }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('inventory.edit_category', category_id=cat.category_id) }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Category Name <span class="text-danger">*</span></label>
+                        <input type="text" name="name" class="form-control" required value="{{ cat.name }}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Description</label>
+                        <textarea name="description" class="form-control" rows="2">{{ cat.description or '' }}</textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="deleteCategoryModal{{ cat.category_id }}" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title text-danger">Delete Category</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('inventory.delete_category', category_id=cat.category_id) }}">
+                <div class="modal-body">
+                    <p>Are you sure you want to delete the category <strong>{{ cat.name }}</strong>?</p>
+                    <p class="text-muted small">This action cannot be undone if the category has products assigned.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger">Delete</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+<!-- Edit Product Modals -->
+{% for prod in products %}
+<div class="modal fade" id="editProductModal{{ prod.product_id }}" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Edit Product: {{ prod.name }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('inventory.edit_product', product_id=prod.product_id) }}">
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">SKU <span class="text-danger">*</span></label>
+                            <input type="text" name="sku" class="form-control" required value="{{ prod.sku }}">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Category <span class="text-danger">*</span></label>
+                            <select name="category_id" class="form-select" required>
+                                {% for cat in categories %}
+                                <option value="{{ cat.category_id }}" {{ 'selected' if cat.category_id == prod.category_id }}>{{ cat.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Product Name <span class="text-danger">*</span></label>
+                        <input type="text" name="name" class="form-control" required value="{{ prod.name }}">
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Unit Price (Rs)</label>
+                            <input type="number" name="unit_price" class="form-control" step="0.01" min="0" value="{{ prod.unit_price }}">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Unit of Measure</label>
+                            <select name="unit_of_measure" class="form-select">
+                                <option value="units" {{ 'selected' if prod.unit_of_measure == 'units' }}>Units</option>
+                                <option value="cases" {{ 'selected' if prod.unit_of_measure == 'cases' }}>Cases</option>
+                                <option value="cartons" {{ 'selected' if prod.unit_of_measure == 'cartons' }}>Cartons</option>
+                                <option value="kg" {{ 'selected' if prod.unit_of_measure == 'kg' }}>Kilograms</option>
+                                <option value="litres" {{ 'selected' if prod.unit_of_measure == 'litres' }}>Litres</option>
+                                <option value="bottles" {{ 'selected' if prod.unit_of_measure == 'bottles' }}>Bottles</option>
+                                <option value="packs" {{ 'selected' if prod.unit_of_measure == 'packs' }}>Packs</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Description</label>
+                        <textarea name="description" class="form-control" rows="2">{{ prod.description or '' }}</textarea>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="is_active" id="editProductActive{{ prod.product_id }}" {{ 'checked' if prod.is_active }}>
+                        <label class="form-check-label" for="editProductActive{{ prod.product_id }}">Active</label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="deleteProductModal{{ prod.product_id }}" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title text-danger">Delete Product</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('inventory.delete_product', product_id=prod.product_id) }}">
+                <div class="modal-body">
+                    <p>Are you sure you want to delete the product <strong>{{ prod.name }}</strong>?</p>
+                    <p class="text-muted small">This action cannot be undone if the product has inventory or stock transfers.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger">Delete</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+{% endif %}
+
+<script>
+function viewMovementLog(inventoryId, productName, rdcName) {
+    document.getElementById('movementLogSubtitle').textContent = productName + ' at ' + rdcName;
+    document.getElementById('movementLogBody').innerHTML = '<tr><td colspan="7" class="text-center">Loading...</td></tr>';
+    new bootstrap.Modal(document.getElementById('movementLogModal')).show();
+
+    fetch('{{ url_for("inventory.api_movement_log") }}?inventory_id=' + inventoryId + '&limit=30')
+        .then(r => r.json())
+        .then(data => {
+            const tbody = document.getElementById('movementLogBody');
+            if (!data.length) {
+                tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">No movements recorded</td></tr>';
+                return;
+            }
+            tbody.innerHTML = data.map(m => {
+                const typeColors = {
+                    'IN': 'success', 'OUT': 'danger', 'ADJUSTMENT': 'info',
+                    'TRANSFER_IN': 'primary', 'TRANSFER_OUT': 'warning'
+                };
+                const color = typeColors[m.type] || 'secondary';
+                const sign = m.quantity_change > 0 ? '+' : '';
+                const date = new Date(m.created_at).toLocaleString();
+                return `<tr>
+                    <td class="small">${date}</td>
+                    <td><span class="badge bg-${color}">${m.type}</span></td>
+                    <td class="fw-bold ${m.quantity_change > 0 ? 'text-success' : 'text-danger'}">${sign}${m.quantity_change}</td>
+                    <td>${m.quantity_before}</td>
+                    <td>${m.quantity_after}</td>
+                    <td class="small">${m.reason || '—'}</td>
+                    <td class="small">${m.performed_by}</td>
+                </tr>`;
+            }).join('');
+        })
+        .catch(() => {
+            document.getElementById('movementLogBody').innerHTML =
+                '<tr><td colspan="7" class="text-center text-danger">Error loading movement log</td></tr>';
+        });
+}
+
+// Auto-refresh stock data every 30 seconds
+setInterval(function() {
+    const badge = document.querySelector('.badge.bg-secondary');
+    if (badge) badge.classList.add('bg-info');
+    setTimeout(() => { if (badge) badge.classList.remove('bg-info'); }, 500);
+}, 30000);
+
+// Pagination for Management Cards
+const rdcTotal = {{ rdcs|length }};
+const categoryTotal = {{ categories|length }};
+const productTotal = {{ products|length }};
+let rdcPage = 0, categoryPage = 0, productPage = 0;
+
+function renderPage(type) {
+    const pageSize = 5;
+    let currentPage, total, itemClass, prevBtn, nextBtn, pageInfo;
+    
+    if (type === 'rdc') {
+        currentPage = rdcPage;
+        total = rdcTotal;
+        itemClass = 'rdc-item';
+        prevBtn = document.getElementById('rdcPrev');
+        nextBtn = document.getElementById('rdcNext');
+        pageInfo = document.getElementById('rdcPageInfo');
+    } else if (type === 'category') {
+        currentPage = categoryPage;
+        total = categoryTotal;
+        itemClass = 'category-item';
+        prevBtn = document.getElementById('categoryPrev');
+        nextBtn = document.getElementById('categoryNext');
+        pageInfo = document.getElementById('categoryPageInfo');
+    } else {
+        currentPage = productPage;
+        total = productTotal;
+        itemClass = 'product-item';
+        prevBtn = document.getElementById('productPrev');
+        nextBtn = document.getElementById('productNext');
+        pageInfo = document.getElementById('productPageInfo');
+    }
+    
+    const start = currentPage * pageSize;
+    const end = Math.min(start + pageSize, total);
+    
+    // Show/hide items based on page
+    const items = document.querySelectorAll('.' + itemClass);
+    items.forEach((item, index) => {
+        if (index >= start && index < end) {
+            item.style.display = 'flex';
+        } else {
+            item.style.display = 'none';
+        }
+    });
+    
+    // Update page info
+    if (total > 0) {
+        pageInfo.textContent = `${start + 1}-${end} of ${total}`;
+    }
+    
+    // Update button states
+    if (prevBtn) prevBtn.disabled = currentPage === 0;
+    if (nextBtn) nextBtn.disabled = end >= total;
+}
+
+function changePage(type, direction) {
+    if (type === 'rdc') {
+        rdcPage += direction;
+        renderPage('rdc');
+    } else if (type === 'category') {
+        categoryPage += direction;
+        renderPage('category');
+    } else if (type === 'product') {
+        productPage += direction;
+        renderPage('product');
+    }
+}
+
+// Initialize pagination on page load
+document.addEventListener('DOMContentLoaded', function() {
+    if (rdcTotal > 5) renderPage('rdc');
+    if (categoryTotal > 5) renderPage('category');
+    if (productTotal > 5) renderPage('product');
+});
+</script>
+{% endblock %}

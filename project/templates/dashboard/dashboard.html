@@ -1,0 +1,711 @@
+{% extends "partials/base.html" %}
+
+{% block title %} - Dashboard{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1">Dashboard</h2>
+            <p class="text-muted mb-0">
+                {% if role_name == 'Admin' %}System overview and key metrics
+                {% elif role_name == 'Manager' %}Orders, inventory, and transfers
+                {% elif role_name == 'RDC_Staff' %}Your RDC overview
+                {% elif role_name == 'Customer' %}Your orders and quick actions
+                {% elif role_name == 'Logistics' %}Drivers and vehicles
+                {% else %}Welcome to {{ app_short_name }}{% endif %}
+            </p>
+        </div>
+        <div class="d-flex gap-2">
+            {% if role_name in ['Admin', 'Manager', 'Customer', 'RDC_Staff'] %}
+            <a href="{{ url_for('orders.browse_products') }}" class="btn btn-outline-primary">
+                <i class="fas fa-shopping-bag me-1"></i> Browse Products
+            </a>
+            {% endif %}
+            {% if role_name in ['Admin', 'Manager', 'RDC_Staff'] %}
+            <a href="{{ url_for('inventory.view_inventory') }}" class="btn btn-outline-success">
+                <i class="fas fa-boxes me-1"></i> Inventory
+            </a>
+            {% endif %}
+            {% if role_name == 'Admin' %}
+            <a href="{{ url_for('drivers.index') }}" class="btn btn-outline-info">
+                <i class="fas fa-id-card me-1"></i> Drivers
+            </a>
+            <a href="{{ url_for('vehicles.index') }}" class="btn btn-outline-secondary">
+                <i class="fas fa-car me-1"></i> Vehicles
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Filters (visible for all roles) -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body py-3">
+            <form method="GET" action="{{ url_for('dashboard.index') }}" id="dashboardFilters" class="row g-3 align-items-end">
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Period</label>
+                    <select name="period" class="form-select form-select-sm">
+                        <option value="7" {{ 'selected' if filters.period == '7' }}>Last 7 days</option>
+                        <option value="14" {{ 'selected' if filters.period == '14' }}>Last 14 days</option>
+                        <option value="30" {{ 'selected' if filters.period == '30' }}>Last 30 days</option>
+                    </select>
+                </div>
+                {% if role_name in ['Admin', 'Manager'] %}
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">RDC</label>
+                    <select name="rdc_id" class="form-select form-select-sm">
+                        <option value="">All RDCs</option>
+                        {% for rdc in rdcs %}
+                        <option value="{{ rdc.rdc_id }}" {{ 'selected' if filters.rdc_id == rdc.rdc_id }}>{{ rdc.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Order Status</label>
+                    <select name="status" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        <option value="Pending" {{ 'selected' if filters.status_filter == 'Pending' }}>Pending</option>
+                        <option value="Confirmed" {{ 'selected' if filters.status_filter == 'Confirmed' }}>Confirmed</option>
+                        <option value="Processing" {{ 'selected' if filters.status_filter == 'Processing' }}>Processing</option>
+                        <option value="Shipped" {{ 'selected' if filters.status_filter == 'Shipped' }}>Shipped</option>
+                        <option value="Delivered" {{ 'selected' if filters.status_filter == 'Delivered' }}>Delivered</option>
+                        <option value="Cancelled" {{ 'selected' if filters.status_filter == 'Cancelled' }}>Cancelled</option>
+                    </select>
+                </div>
+                {% endif %}
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-filter me-1"></i> Apply</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="row g-3 mb-4">
+        {% if role_name == 'Admin' %}
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                         style="width:48px;height:48px;background:#e3f2fd;">
+                        <i class="fas fa-shopping-cart fa-lg" style="color:#1565c0;"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Orders Today</div>
+                        <div class="fs-4 fw-bold">{{ stats.orders_today }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                         style="width:48px;height:48px;background:#fff3e0;">
+                        <i class="fas fa-clock fa-lg" style="color:#e65100;"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Pending Orders</div>
+                        <div class="fs-4 fw-bold text-warning">{{ stats.orders_pending }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                         style="width:48px;height:48px;background:#e8f5e9;">
+                        <i class="fas fa-dollar-sign fa-lg" style="color:#2e7d32;"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Revenue (7 days)</div>
+                        <div class="fs-4 fw-bold">Rs {{ "{:,.2f}".format(stats.revenue_week) }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                         style="width:48px;height:48px;background:#ffebee;">
+                        <i class="fas fa-exclamation-triangle fa-lg" style="color:#c62828;"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Low Stock Alerts</div>
+                        <div class="fs-4 fw-bold {% if stats.low_stock_count > 0 %}text-danger{% endif %}">{{ stats.low_stock_count }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                         style="width:48px;height:48px;background:#f3e5f5;">
+                        <i class="fas fa-exchange-alt fa-lg" style="color:#7b1fa2;"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Pending Transfers</div>
+                        <div class="fs-4 fw-bold">{{ stats.pending_transfers }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                         style="width:48px;height:48px;background:#e0f7fa;">
+                        <i class="fas fa-cube fa-lg" style="color:#00838f;"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Products</div>
+                        <div class="fs-4 fw-bold">{{ stats.total_products }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                         style="width:48px;height:48px;background:#fce4ec;">
+                        <i class="fas fa-warehouse fa-lg" style="color:#ad1457;"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Active RDCs</div>
+                        <div class="fs-4 fw-bold">{{ stats.active_rdcs }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                         style="width:48px;height:48px;background:#f5f5f5;">
+                        <i class="fas fa-users fa-lg" style="color:#424242;"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Users</div>
+                        <div class="fs-4 fw-bold">{{ stats.total_users }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% elif role_name == 'Manager' %}
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                         style="width:48px;height:48px;background:#e3f2fd;">
+                        <i class="fas fa-shopping-cart fa-lg" style="color:#1565c0;"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Orders Today</div>
+                        <div class="fs-4 fw-bold">{{ stats.orders_today }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                         style="width:48px;height:48px;background:#fff3e0;">
+                        <i class="fas fa-clock fa-lg" style="color:#e65100;"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Pending Orders</div>
+                        <div class="fs-4 fw-bold text-warning">{{ stats.orders_pending }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                         style="width:48px;height:48px;background:#e8f5e9;">
+                        <i class="fas fa-dollar-sign fa-lg" style="color:#2e7d32;"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Revenue (7 days)</div>
+                        <div class="fs-4 fw-bold">Rs {{ "{:,.2f}".format(stats.revenue_week) }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                         style="width:48px;height:48px;background:#ffebee;">
+                        <i class="fas fa-exclamation-triangle fa-lg" style="color:#c62828;"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Low Stock Alerts</div>
+                        <div class="fs-4 fw-bold {% if stats.low_stock_count > 0 %}text-danger{% endif %}">{{ stats.low_stock_count }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                         style="width:48px;height:48px;background:#f3e5f5;">
+                        <i class="fas fa-exchange-alt fa-lg" style="color:#7b1fa2;"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Pending Transfers</div>
+                        <div class="fs-4 fw-bold">{{ stats.pending_transfers }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% elif role_name == 'RDC_Staff' %}
+        {% if stats and stats.get('rdc_name') %}
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                         style="width:48px;height:48px;background:#e0f7fa;">
+                        <i class="fas fa-warehouse fa-lg" style="color:#00838f;"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Your RDC</div>
+                        <div class="fs-5 fw-bold">{{ stats.rdc_name }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                         style="width:48px;height:48px;background:#ffebee;">
+                        <i class="fas fa-exclamation-triangle fa-lg" style="color:#c62828;"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Low Stock Alerts</div>
+                        <div class="fs-4 fw-bold {% if stats.low_stock_count > 0 %}text-danger{% endif %}">{{ stats.low_stock_count }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                         style="width:48px;height:48px;background:#fff3e0;">
+                        <i class="fas fa-clock fa-lg" style="color:#e65100;"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Pending Orders</div>
+                        <div class="fs-4 fw-bold">{{ stats.orders_pending }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                         style="width:48px;height:48px;background:#f3e5f5;">
+                        <i class="fas fa-exchange-alt fa-lg" style="color:#7b1fa2;"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Transfers (In/Out)</div>
+                        <div class="fs-4 fw-bold">{{ stats.pending_transfers_in }}/{{ stats.pending_transfers_out }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body text-center py-4">
+                    <i class="fas fa-warehouse fa-3x text-muted mb-2"></i>
+                    <h6 class="text-muted">No RDC Assigned</h6>
+                    <p class="text-muted small mb-0">Contact your administrator to assign you to a Regional Distribution Center.</p>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        {% elif role_name == 'Customer' %}
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                         style="width:48px;height:48px;background:#e3f2fd;">
+                        <i class="fas fa-shopping-bag fa-lg" style="color:#1565c0;"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Total Orders</div>
+                        <div class="fs-4 fw-bold">{{ stats.total_orders }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                         style="width:48px;height:48px;background:#fff3e0;">
+                        <i class="fas fa-clock fa-lg" style="color:#e65100;"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Orders In Progress</div>
+                        <div class="fs-4 fw-bold text-warning">{{ stats.orders_pending }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <a href="{{ url_for('orders.cart') }}" class="text-decoration-none d-flex align-items-center w-100">
+                        <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                             style="width:48px;height:48px;background:#e8f5e9;">
+                            <i class="fas fa-shopping-cart fa-lg" style="color:#2e7d32;"></i>
+                        </div>
+                        <div>
+                            <div class="text-muted small">View Cart</div>
+                            <div class="fs-5 fw-bold text-primary">Go to Cart <i class="fas fa-arrow-right ms-1"></i></div>
+                        </div>
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% elif role_name == 'Logistics' %}
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                         style="width:48px;height:48px;background:#e3f2fd;">
+                        <i class="fas fa-id-card fa-lg" style="color:#1565c0;"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Drivers</div>
+                        <div class="fs-4 fw-bold">{{ stats.total_drivers }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                         style="width:48px;height:48px;background:#e8f5e9;">
+                        <i class="fas fa-car fa-lg" style="color:#2e7d32;"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Vehicles</div>
+                        <div class="fs-4 fw-bold">{{ stats.total_vehicles }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <a href="{{ url_for('drivers.index') }}" class="text-decoration-none d-flex align-items-center w-100">
+                        <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+                             style="width:48px;height:48px;background:#f3e5f5;">
+                            <i class="fas fa-truck fa-lg" style="color:#7b1fa2;"></i>
+                        </div>
+                        <div>
+                            <div class="text-muted small">Manage</div>
+                            <div class="fs-5 fw-bold text-primary">Drivers & Vehicles <i class="fas fa-arrow-right ms-1"></i></div>
+                        </div>
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Charts Section (visible for all roles with chart data) -->
+    {% if chart_data %}
+    <div class="row g-4 mb-4">
+        {% if chart_data.line and chart_data.line.labels and chart_data.line.labels|length > 0 %}
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-0 py-3">
+                    <h6 class="mb-0 fw-semibold"><i class="fas fa-chart-line me-2 text-primary"></i>Orders & Revenue Over Time</h6>
+                </div>
+                <div class="card-body">
+                    <canvas id="lineChart" height="120"></canvas>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        {% if chart_data.pie and chart_data.pie.labels and chart_data.pie.labels|length > 0 %}
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-0 py-3">
+                    <h6 class="mb-0 fw-semibold"><i class="fas fa-chart-pie me-2 text-success"></i>Order Status Distribution</h6>
+                </div>
+                <div class="card-body d-flex align-items-center justify-content-center">
+                    <canvas id="pieChart" height="200"></canvas>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        {% if chart_data.bar and chart_data.bar.labels and chart_data.bar.labels|length > 0 %}
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white border-0 py-3">
+                    <h6 class="mb-0 fw-semibold"><i class="fas fa-chart-bar me-2 text-info"></i>{% if role_name == 'Logistics' %}Drivers vs Vehicles{% elif role_name in ['Admin', 'Manager'] and filters.rdc_id %}Top Products Sold{% elif role_name in ['Admin', 'Manager'] %}Revenue by RDC{% elif role_name == 'Customer' %}Orders by Category{% else %}Top Products{% endif %}</h6>
+                </div>
+                <div class="card-body">
+                    <canvas id="barChart" height="80"></canvas>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Activity Sections -->
+    <div class="row g-4">
+        {% if recent_orders and role_name in ['Admin', 'Manager', 'RDC_Staff', 'Customer'] %}
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center py-3">
+                    <h6 class="mb-0 fw-semibold"><i class="fas fa-history me-2"></i>Recent Orders</h6>
+                    <a href="{{ url_for('orders.order_history') }}" class="btn btn-sm btn-outline-primary">View All</a>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Order Ref</th>
+                                    {% if role_name in ['Admin', 'Manager', 'RDC_Staff'] %}
+                                    <th>Customer</th>
+                                    <th>RDC</th>
+                                    {% endif %}
+                                    <th class="text-end">Total</th>
+                                    <th>Status</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for order in recent_orders %}
+                                <tr>
+                                    <td><code class="fw-semibold small">{{ order.order_ref }}</code></td>
+                                    {% if role_name in ['Admin', 'Manager', 'RDC_Staff'] %}
+                                    <td>{{ order.user.full_name }}</td>
+                                    <td><i class="fas fa-warehouse me-1 text-muted small"></i>{{ order.rdc.name }}</td>
+                                    {% endif %}
+                                    <td class="text-end fw-semibold">Rs {{ "{:,.2f}".format(order.total_amount) }}</td>
+                                    <td>
+                                        {% set status = order.status %}
+                                        {% if status == 'Pending' %}<span class="badge bg-warning text-dark">Pending</span>
+                                        {% elif status == 'Confirmed' %}<span class="badge bg-info">Confirmed</span>
+                                        {% elif status == 'Processing' %}<span class="badge bg-primary">Processing</span>
+                                        {% elif status == 'Shipped' %}<span class="badge bg-secondary">Shipped</span>
+                                        {% elif status == 'Delivered' %}<span class="badge bg-success">Delivered</span>
+                                        {% elif status == 'Cancelled' %}<span class="badge bg-danger">Cancelled</span>
+                                        {% else %}<span class="badge bg-secondary">{{ status }}</span>{% endif %}
+                                    </td>
+                                    <td>
+                                        <a href="{{ url_for('orders.order_detail', order_id=order.order_id) }}" class="btn btn-sm btn-outline-primary">View</a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if recent_alerts and role_name in ['Admin', 'Manager', 'RDC_Staff'] %}
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center py-3">
+                    <h6 class="mb-0 fw-semibold"><i class="fas fa-exclamation-triangle me-2 text-warning"></i>Low Stock Alerts</h6>
+                    <a href="{{ url_for('inventory.view_inventory') }}?low_stock=1" class="btn btn-sm btn-outline-warning">View All</a>
+                </div>
+                <div class="card-body p-0">
+                    <ul class="list-group list-group-flush">
+                        {% for alert in recent_alerts %}
+                        <li class="list-group-item d-flex justify-content-between align-items-start">
+                            <div class="ms-2 me-auto">
+                                <div class="fw-semibold">{{ alert.inventory.product.name }}</div>
+                                <small class="text-muted">{{ alert.inventory.rdc.name }} — {{ alert.message[:80] }}{% if alert.message|length > 80 %}...{% endif %}</small>
+                            </div>
+                            <a href="{{ url_for('inventory.add_stock_page') }}?product_id={{ alert.inventory.product_id }}&rdc_id={{ alert.inventory.rdc_id }}" class="btn btn-sm btn-outline-success">Add Stock</a>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if pending_transfer_list and role_name in ['Admin', 'Manager', 'RDC_Staff'] %}
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center py-3">
+                    <h6 class="mb-0 fw-semibold"><i class="fas fa-exchange-alt me-2 text-info"></i>Pending Transfers</h6>
+                    <a href="{{ url_for('inventory.stock_transfers') }}" class="btn btn-sm btn-outline-info">View All</a>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Ref</th>
+                                    <th>Product</th>
+                                    <th>From → To</th>
+                                    <th>Qty</th>
+                                    <th>Status</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for t in pending_transfer_list %}
+                                <tr>
+                                    <td><code class="small">{{ t.transfer_ref }}</code></td>
+                                    <td>{{ t.product.name }}</td>
+                                    <td><small>{{ t.source_rdc.name }} <i class="fas fa-arrow-right mx-1"></i> {{ t.destination_rdc.name }}</small></td>
+                                    <td>{{ t.quantity }}</td>
+                                    <td>
+                                        {% if t.status == 'Pending' %}<span class="badge bg-warning text-dark">Pending</span>
+                                        {% elif t.status == 'Approved' %}<span class="badge bg-info">Approved</span>
+                                        {% elif t.status == 'In Transit' %}<span class="badge bg-primary">In Transit</span>
+                                        {% else %}<span class="badge bg-secondary">{{ t.status }}</span>{% endif %}
+                                    </td>
+                                    <td>
+                                        <a href="{{ url_for('inventory.stock_transfers') }}" class="btn btn-sm btn-outline-primary">View</a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    {% if role_name not in ['Admin', 'Manager', 'RDC_Staff', 'Customer', 'Logistics'] %}
+    <div class="card border-0 shadow-sm">
+        <div class="card-body text-center py-5">
+            <i class="fas fa-chart-line fa-4x text-muted mb-3"></i>
+            <h5 class="text-muted">Welcome to {{ app_short_name }}</h5>
+            <p class="text-muted mb-0">Your dashboard will be configured based on your role.</p>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const chartData = {{ chart_data | tojson | safe }};
+
+    // Line Chart - Orders & Revenue
+    if (chartData.line && chartData.line.labels && chartData.line.labels.length) {
+        const lineEl = document.getElementById('lineChart');
+        if (lineEl) new Chart(lineEl, {
+            type: 'line',
+            data: {
+                labels: chartData.line.labels,
+                datasets: [
+                    {
+                        label: 'Orders',
+                        data: chartData.line.orders,
+                        borderColor: 'rgb(21, 101, 192)',
+                        backgroundColor: 'rgba(21, 101, 192, 0.1)',
+                        tension: 0.3,
+                        yAxisID: 'y'
+                    },
+                    {
+                        label: 'Revenue (Rs)',
+                        data: chartData.line.revenue,
+                        borderColor: 'rgb(46, 125, 50)',
+                        backgroundColor: 'rgba(46, 125, 50, 0.1)',
+                        tension: 0.3,
+                        yAxisID: 'y1'
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                interaction: { mode: 'index', intersect: false },
+                plugins: { legend: { position: 'top' } },
+                scales: {
+                    y: { type: 'linear', display: true, position: 'left' },
+                    y1: { type: 'linear', display: true, position: 'right', grid: { drawOnChartArea: false } }
+                }
+            }
+        });
+    }
+
+    // Pie Chart
+    if (chartData.pie && chartData.pie.labels && chartData.pie.labels.length) {
+        const pieEl = document.getElementById('pieChart');
+        if (pieEl) {
+        const colors = ['#1565c0', '#2e7d32', '#e65100', '#7b1fa2', '#c62828', '#00838f', '#f9a825', '#455a64'];
+        new Chart(pieEl, {
+            type: 'pie',
+            data: {
+                labels: chartData.pie.labels,
+                datasets: [{
+                    data: chartData.pie.data,
+                    backgroundColor: colors.slice(0, chartData.pie.labels.length),
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    legend: { position: 'bottom' }
+                }
+            }
+        });
+        }
+    }
+
+    // Bar Chart
+    if (chartData.bar && chartData.bar.labels && chartData.bar.labels.length) {
+        const barEl = document.getElementById('barChart');
+        if (barEl) new Chart(barEl, {
+            type: 'bar',
+            data: {
+                labels: chartData.bar.labels,
+                datasets: [{
+                    label: 'Count',
+                    data: chartData.bar.data,
+                    backgroundColor: 'rgba(33, 150, 243, 0.7)',
+                    borderColor: 'rgb(21, 101, 192)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true }
+                }
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

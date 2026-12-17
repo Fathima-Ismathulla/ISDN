@@ -1,0 +1,265 @@
+{% extends "partials/base.html" %}
+{% block title %}- Payment History{% endblock %}
+
+{% block content %}
+<style>
+    .stat-card {
+        border: none;
+        border-radius: 12px;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .stat-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.1) !important;
+    }
+    .status-badge {
+        font-size: 0.78rem;
+        padding: 4px 12px;
+        border-radius: 20px;
+        font-weight: 600;
+    }
+    .pay-completed { background: #d4edda; color: #155724; }
+    .pay-pending { background: #fff3cd; color: #856404; }
+    .pay-failed { background: #f8d7da; color: #721c24; }
+    .pay-refunded { background: #e2e3e5; color: #383d41; }
+    .method-icon {
+        width: 28px;
+        height: 28px;
+        border-radius: 6px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.75rem;
+        color: white;
+        margin-right: 6px;
+    }
+    .method-credit-card { background: #6f42c1; }
+    .method-debit-card { background: #20c997; }
+    .method-bank-transfer { background: #0d6efd; }
+    .method-mobile-payment { background: #fd7e14; }
+    .method-cash { background: #198754; }
+    .section-header {
+        color: #035353;
+        font-weight: 700;
+        border-bottom: 2px solid #035353;
+        padding-bottom: 8px;
+    }
+    .filter-card { border: none; border-radius: 12px; }
+</style>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h3 class="fw-bold mb-1" style="color: #035353;">
+            <i class="fas fa-history me-2"></i>Payment History
+        </h3>
+        <p class="text-muted mb-0">View and manage all payment transactions</p>
+    </div>
+    <div>
+        <a href="{{ url_for('payments.make_payment_page') }}" class="btn text-white" style="background: #035353;">
+            <i class="fas fa-credit-card me-1"></i> Make Payment
+        </a>
+    </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card stat-card shadow-sm">
+            <div class="card-body text-center">
+                <div class="text-muted small mb-1">Total Payments</div>
+                <h3 class="fw-bold" style="color: #035353;">{{ payments|length }}</h3>
+                <small class="text-muted">Transactions</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card shadow-sm">
+            <div class="card-body text-center">
+                <div class="text-muted small mb-1">Collected</div>
+                <h3 class="fw-bold text-success"><span>{{ "%.2f"|format(total_collected) }}</span></h3>
+                <small class="text-muted">Completed payments</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card shadow-sm">
+            <div class="card-body text-center">
+                <div class="text-muted small mb-1">Pending</div>
+                <h3 class="fw-bold" style="color: #856404;"><span>{{ "%.2f"|format(total_pending) }}</span></h3>
+                <small class="text-muted">Awaiting confirmation</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card shadow-sm">
+            <div class="card-body text-center">
+                <div class="text-muted small mb-1">Failed / Refunded</div>
+                <h3 class="fw-bold text-danger"><span>{{ "%.2f"|format(total_failed) }}</span></h3>
+                <small class="text-muted">Unsuccessful</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="card filter-card shadow-sm mb-4">
+    <div class="card-body">
+        <form method="GET" action="{{ url_for('payments.payment_history') }}" class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Search</label>
+                <input type="text" name="search" class="form-control" placeholder="Ref, Invoice #, or TXN ID"
+                       value="{{ search_term }}">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Status</label>
+                <select name="status" class="form-select">
+                    <option value="">All Statuses</option>
+                    {% for s in payment_statuses %}
+                    <option value="{{ s }}" {{ 'selected' if selected_status == s }}>{{ s }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Method</label>
+                <select name="method" class="form-select">
+                    <option value="">All Methods</option>
+                    {% for m in payment_methods %}
+                    <option value="{{ m }}" {{ 'selected' if selected_method == m }}>{{ m }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">From Date</label>
+                <input type="date" name="date_from" class="form-control" value="{{ date_from }}">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">To Date</label>
+                <input type="date" name="date_to" class="form-control" value="{{ date_to }}">
+            </div>
+            <div class="col-md-1 d-flex gap-1">
+                <button type="submit" class="btn text-white flex-grow-1" style="background: #035353;" title="Search">
+                    <i class="fas fa-search"></i>
+                </button>
+                <a href="{{ url_for('payments.payment_history') }}" class="btn btn-outline-secondary" title="Clear">
+                    <i class="fas fa-times"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Payments Table -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3">
+        <div class="d-flex justify-content-between align-items-center">
+            <h5 class="section-header mb-0">
+                <i class="fas fa-list me-2"></i>Payment Transactions
+            </h5>
+            <span class="badge bg-secondary">{{ payments|length }} records</span>
+        </div>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Payment Ref</th>
+                        <th>Invoice / Order</th>
+                        <th>Customer</th>
+                        <th>Amount</th>
+                        <th>Method</th>
+                        <th>Status</th>
+                        <th>Transaction ID</th>
+                        <th>Created At</th>
+                        <th>Processed By</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in payments %}
+                    <tr>
+                        <td><strong>{{ p.payment_ref }}</strong></td>
+                        <td>
+                            <a href="#" class="text-decoration-none" style="color: #035353;"
+                               data-bs-toggle="tooltip" title="Total: ${{ '%.2f'|format(p.invoice.total_amount) }} | Paid: ${{ '%.2f'|format(p.invoice.amount_paid) }}">
+                                {{ p.invoice.invoice_number }}
+                            </a>
+                        </td>
+                        <td>{{ p.invoice.customer.full_name }}</td>
+                        <td class="fw-bold">${{ "%.2f"|format(p.amount) }}</td>
+                        <td>
+                            {% set method_class = p.payment_method|lower|replace(' ', '-') %}
+                            <span class="method-icon method-{{ method_class }}">
+                                {% if 'Card' in p.payment_method %}
+                                    <i class="fas fa-credit-card"></i>
+                                {% elif p.payment_method == 'Bank Transfer' %}
+                                    <i class="fas fa-university"></i>
+                                {% elif p.payment_method == 'Mobile Payment' %}
+                                    <i class="fas fa-mobile-alt"></i>
+                                {% else %}
+                                    <i class="fas fa-money-bill"></i>
+                                {% endif %}
+                            </span>
+                            {{ p.payment_method }}
+                            {% if p.card_last_four %}
+                                <small class="text-muted">(****{{ p.card_last_four }})</small>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="status-badge pay-{{ p.payment_status|lower }}">
+                                {% if p.payment_status == 'Completed' %}
+                                    <i class="fas fa-check-circle me-1"></i>
+                                {% elif p.payment_status == 'Pending' %}
+                                    <i class="fas fa-clock me-1"></i>
+                                {% elif p.payment_status == 'Failed' %}
+                                    <i class="fas fa-times-circle me-1"></i>
+                                {% elif p.payment_status == 'Refunded' %}
+                                    <i class="fas fa-undo me-1"></i>
+                                {% endif %}
+                                {{ p.payment_status }}
+                            </span>
+                        </td>
+                        <td><small class="text-muted">{{ p.transaction_id or '—' }}</small></td>
+                        <td>{{ p.created_at.strftime('%b %d, %Y %I:%M %p') }}</td>
+                        <td>{{ p.processor.full_name }}</td>
+                        <td>
+                            <div class="btn-group btn-group-sm">
+                                <a href="{{ url_for('payments.view_receipt', payment_id=p.payment_id) }}"
+                                   class="btn btn-outline-primary" title="View Receipt" target="_blank">
+                                    <i class="fas fa-receipt"></i>
+                                </a>
+                                {% if current_user.role.role_name in ['Admin', 'Manager'] and p.payment_status == 'Completed' %}
+                                <form method="POST" action="{{ url_for('payments.refund_payment', payment_id=p.payment_id) }}"
+                                      class="d-inline" onsubmit="return confirm('Refund this payment of ${{ '%.2f'|format(p.amount) }}?');">
+                                    <button type="submit" class="btn btn-outline-warning" title="Refund">
+                                        <i class="fas fa-undo"></i>
+                                    </button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    {% if not payments %}
+                    <tr>
+                        <td colspan="10" class="text-center text-muted py-5">
+                            <i class="fas fa-search fa-2x mb-2 d-block"></i>
+                            No payment records found
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+    tooltipTriggerList.map(function (el) {
+        return new bootstrap.Tooltip(el);
+    });
+});
+</script>
+{% endblock %}

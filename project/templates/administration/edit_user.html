@@ -1,0 +1,121 @@
+{% extends "partials/base.html" %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="mb-0">Edit User</h2>
+        <a href="{{ url_for('admin.users') }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Back to Users
+        </a>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <form method="POST">
+                {{ form.hidden_tag() }}
+                
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label">{{ form.emp_id.label.text }} <span class="text-danger">*</span></label>
+                        {{ form.emp_id(class="form-control", placeholder="Enter Employee ID") }}
+                        {% if form.emp_id.errors %}
+                        <div class="text-danger">
+                            {% for error in form.emp_id.errors %}{{ error }}{% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">{{ form.username.label.text }} <span class="text-danger">*</span></label>
+                        {{ form.username(class="form-control", placeholder="Enter Username") }}
+                        {% if form.username.errors %}
+                        <div class="text-danger">
+                            {% for error in form.username.errors %}{{ error }}{% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label">{{ form.full_name.label.text }} <span class="text-danger">*</span></label>
+                        {{ form.full_name(class="form-control", placeholder="Enter Full Name") }}
+                        {% if form.full_name.errors %}
+                        <div class="text-danger">
+                            {% for error in form.full_name.errors %}{{ error }}{% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">{{ form.email.label.text }}</label>
+                        {{ form.email(class="form-control", placeholder="Enter Email (optional)") }}
+                        {% if form.email.errors %}
+                        <div class="text-danger">
+                            {% for error in form.email.errors %}{{ error }}{% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label">{{ form.dob.label.text }} <span class="text-danger">*</span></label>
+                        {{ form.dob(class="form-control", type="date") }}
+                        {% if form.dob.errors %}
+                        <div class="text-danger">
+                            {% for error in form.dob.errors %}{{ error }}{% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">{{ form.contact.label.text }} <span class="text-danger">*</span></label>
+                        {{ form.contact(class="form-control", placeholder="Enter Contact Number", pattern="[0-9+\-\s()]*", title="Please enter a valid phone number (numbers, +, -, spaces, and parentheses only)", oninput="this.value = this.value.replace(/[^0-9+\-\s()]/g, '')") }}
+                        {% if form.contact.errors %}
+                        <div class="text-danger">
+                            {% for error in form.contact.errors %}{{ error }}{% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label">{{ form.gender.label.text }}</label>
+                        {{ form.gender(class="form-select") }}
+                        {% if form.gender.errors %}
+                        <div class="text-danger">
+                            {% for error in form.gender.errors %}{{ error }}{% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">{{ form.role_id.label.text }} <span class="text-danger">*</span></label>
+                        {{ form.role_id(class="form-select") }}
+                        {% if form.role_id.errors %}
+                        <div class="text-danger">
+                            {% for error in form.role_id.errors %}{{ error }}{% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label">{{ form.emp_status.label.text }} <span class="text-danger">*</span></label>
+                        {{ form.emp_status(class="form-select") }}
+                        {% if form.emp_status.errors %}
+                        <div class="text-danger">
+                            {% for error in form.emp_status.errors %}{{ error }}{% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2">
+                    <a href="{{ url_for('admin.users') }}" class="btn btn-secondary">Cancel</a>
+                    {{ form.submit(class="btn btn-primary") }}
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

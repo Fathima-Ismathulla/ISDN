@@ -1,0 +1,549 @@
+{% extends "partials/base.html" %}
+
+{% block title %} - Dashboard{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+    <!-- Page Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+        <h2><i class="fas fa-chart-line me-2"></i>Dashboard</h2>
+        
+        <!-- Filters -->
+        <div class="d-flex align-items-center gap-2">
+            <div class="input-group input-group-sm">
+                <span class="input-group-text bg-white border-end-0">
+                    <i class="fas fa-calendar fa-xs"></i>
+                </span>
+                <select class="form-select border-start-0" id="dateRangeFilter">
+                    <option value="7">Last 7 days</option>
+                    <option value="30" selected>Last 30 days</option>
+                    <option value="90">Last 90 days</option>
+                    <option value="365">Last year</option>
+                </select>
+            </div>
+            
+            <div class="input-group input-group-sm">
+                <span class="input-group-text bg-white border-end-0">
+                    <i class="fas fa-filter fa-xs"></i>
+                </span>
+                <select class="form-select border-start-0" id="rdcFilter">
+                    <option value="all">All RDC</option>
+                    <option value="1">RDC Colombo</option>
+                    <option value="2">RDC Kandy</option>
+                    <option value="3">RDC Galle</option>
+                </select>
+            </div>
+            
+            <button class="btn btn-primary btn-sm" id="applyFilters">
+                <i class="fas fa-sync-alt me-1"></i> Apply
+            </button>
+        </div>
+    </div>
+
+    <!-- Summary Cards Row - Only show relevant cards based on role -->
+    <div class="row mb-4">
+        {% if role_config.show_orders %}
+        <!-- Total Orders -->
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <p class="text-muted mb-1">Total Orders</p>
+                            <h3 class="mb-0" id="totalOrders">-</h3>
+                        </div>
+                        <div class="bg-primary bg-opacity-10 p-3 rounded">
+                            <i class="fas fa-shopping-bag text-primary fs-4"></i>
+                        </div>
+                    </div>
+                    <small class="text-success" id="completedOrders"></small>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        
+        {% if role_config.show_financials %}
+        <!-- Revenue -->
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <p class="text-muted mb-1">Total Revenue</p>
+                            <h3 class="mb-0" id="totalRevenue">-</h3>
+                        </div>
+                        <div class="bg-success bg-opacity-10 p-3 rounded">
+                            <i class="fas fa-dollar-sign text-success fs-4"></i>
+                        </div>
+                    </div>
+                    <small class="text-muted">Last 30 days</small>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        
+        {% if role_config.show_deliveries %}
+        <!-- Active Deliveries -->
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <p class="text-muted mb-1">Active Deliveries</p>
+                            <h3 class="mb-0" id="activeDeliveries">-</h3>
+                        </div>
+                        <div class="bg-warning bg-opacity-10 p-3 rounded">
+                            <i class="fas fa-truck text-warning fs-4"></i>
+                        </div>
+                    </div>
+                    <small class="text-warning" id="pendingDeliveries"></small>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        
+        {% if role_config.show_inventory %}
+        <!-- Low Stock Alert -->
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <p class="text-muted mb-1">Low Stock Items</p>
+                            <h3 class="mb-0" id="lowStockCount">-</h3>
+                        </div>
+                        <div class="bg-danger bg-opacity-10 p-3 rounded">
+                            <i class="fas fa-exclamation-triangle text-danger fs-4"></i>
+                        </div>
+                    </div>
+                    <small class="text-danger">Needs attention</small>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Charts Row 1 -->
+    <div class="row mb-4">
+        <!-- Orders Trend Chart -->
+        <div class="col-md-8">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white border-0">
+                    <h5 class="mb-0"><i class="fas fa-chart-area me-2"></i>Orders Trend</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="ordersTrendChart" height="120"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Orders by Status -->
+        {% if role_config.show_financials %}
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white border-0">
+                    <h5 class="mb-0"><i class="fas fa-chart-pie me-2"></i>Orders by Status</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="ordersStatusChart" height="200"></canvas>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Charts Row 2 -->
+    <div class="row mb-4">
+        <!-- Top Products -->
+        <div class="col-md-6">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white border-0">
+                    <h5 class="mb-0"><i class="fas fa-boxes me-2"></i>Top Selling Products</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="topProductsChart" height="150"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Delivery Performance -->
+        {% if role_config.show_deliveries and role_config.show_financials %}
+        <div class="col-md-6">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white border-0">
+                    <h5 class="mb-0"><i class="fas fa-truck-loading me-2"></i>Delivery Performance</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="deliveryChart" height="150"></canvas>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Quick Stats Row -->
+    <div class="row">
+        {% if role_config.show_inventory %}
+        <!-- Inventory Value -->
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="bg-info bg-opacity-10 p-3 rounded me-3">
+                            <i class="fas fa-warehouse text-info fs-5"></i>
+                        </div>
+                        <div>
+                            <p class="text-muted mb-0 small">Inventory Value</p>
+                            <h5 class="mb-0" id="inventoryValue">-</h5>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        
+        {% if role_config.show_inventory %}
+        <!-- Pending Transfers -->
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="bg-secondary bg-opacity-10 p-3 rounded me-3">
+                            <i class="fas fa-exchange-alt text-secondary fs-5"></i>
+                        </div>
+                        <div>
+                            <p class="text-muted mb-0 small">Pending Transfers</p>
+                            <h5 class="mb-0" id="pendingTransfers">-</h5>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        
+        {% if role_config.show_financials %}
+        <!-- Payments Received -->
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="bg-success bg-opacity-10 p-3 rounded me-3">
+                            <i class="fas fa-credit-card text-success fs-5"></i>
+                        </div>
+                        <div>
+                            <p class="text-muted mb-0 small">Payments Received</p>
+                            <h5 class="mb-0" id="totalPayments">-</h5>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Pending Payments -->
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="bg-warning bg-opacity-10 p-3 rounded me-3">
+                            <i class="fas fa-file-invoice-dollar text-warning fs-5"></i>
+                        </div>
+                        <div>
+                            <p class="text-muted mb-0 small">Pending Payments</p>
+                            <h5 class="mb-0" id="pendingPayments">-</h5>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<script>
+    // Chart instances
+    let ordersTrendChart = null;
+    let ordersStatusChart = null;
+    let topProductsChart = null;
+    let deliveryChart = null;
+
+    // Format currency
+    function formatCurrency(amount) {
+        return new Intl.NumberFormat('en-US', {
+            style: 'currency',
+            currency: 'LKR',
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 0
+        }).format(amount);
+    }
+
+    // Fetch dashboard data
+    async function fetchDashboardData() {
+        const dateRange = document.getElementById('dateRangeFilter').value;
+        const rdcFilter = document.getElementById('rdcFilter').value;
+        
+        try {
+            const response = await fetch(`/dashboard/data?date_range=${dateRange}&rdc=${rdcFilter}`);
+            const data = await response.json();
+            
+            // Update summary cards based on role
+            /* {% if role_config.show_orders %} */
+            document.getElementById('totalOrders').textContent = data.summary.total_orders;
+            document.getElementById('completedOrders').textContent = `${data.summary.completed_orders} completed`;
+            /* {% endif %} */
+            
+            /* {% if role_config.show_financials %} */
+            document.getElementById('totalRevenue').textContent = formatCurrency(data.summary.total_revenue);
+            /* {% endif %} */
+            
+            /* {% if role_config.show_deliveries %} */
+            document.getElementById('activeDeliveries').textContent = data.summary.in_transit_deliveries;
+            document.getElementById('pendingDeliveries').textContent = `${data.summary.pending_deliveries} pending`;
+            /* {% endif %} */
+            
+            /* {% if role_config.show_inventory %} */
+            document.getElementById('lowStockCount').textContent = data.summary.low_stock_count;
+            document.getElementById('inventoryValue').textContent = formatCurrency(data.summary.total_inventory_value);
+            document.getElementById('pendingTransfers').textContent = data.summary.transfers_pending;
+            /* {% endif %} */
+            
+            /* {% if role_config.show_financials %} */
+            document.getElementById('totalPayments').textContent = formatCurrency(data.summary.total_payments);
+            document.getElementById('pendingPayments').textContent = formatCurrency(data.summary.pending_payments);
+            /* {% endif %} */
+            
+            // Update charts
+            updateOrdersTrendChart(data.charts.recent_orders);
+            updateOrdersStatusChart(data.charts.orders_by_status);
+            updateTopProductsChart(data.charts.top_products);
+            updateDeliveryChart(data.charts.delivery_performance);
+            
+        } catch (error) {
+            console.error('Error fetching dashboard data:', error);
+        }
+    }
+
+    // Orders Trend Chart
+    function updateOrdersTrendChart(data) {
+        const ctx = document.getElementById('ordersTrendChart').getContext('2d');
+        
+        if (ordersTrendChart) {
+            ordersTrendChart.destroy();
+        }
+        
+        ordersTrendChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: data.map(d => d.label),
+                datasets: [{
+                    label: 'Orders',
+                    data: data.map(d => d.count),
+                    borderColor: '#0d6efd',
+                    backgroundColor: 'rgba(13, 110, 253, 0.1)',
+                    fill: true,
+                    tension: 0.4,
+                    pointRadius: 4,
+                    pointBackgroundColor: '#0d6efd'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            stepSize: 1
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // Orders Status Chart (Doughnut)
+    function updateOrdersStatusChart(data) {
+        const ctx = document.getElementById('ordersStatusChart').getContext('2d');
+        
+        if (ordersStatusChart) {
+            ordersStatusChart.destroy();
+        }
+        
+        const colors = {
+            'Pending': '#ffc107',
+            'Confirmed': '#0dcaf0',
+            'Processing': '#6c757d',
+            'Shipped': '#0d6efd',
+            'Delivered': '#198754',
+            'Cancelled': '#dc3545'
+        };
+        
+        ordersStatusChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: data.map(d => d.status),
+                datasets: [{
+                    data: data.map(d => d.count),
+                    backgroundColor: data.map(d => colors[d.status] || '#6c757d'),
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            boxWidth: 12,
+                            padding: 10
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // Top Products Chart (Bar)
+    function updateTopProductsChart(data) {
+        const ctx = document.getElementById('topProductsChart').getContext('2d');
+        
+        if (topProductsChart) {
+            topProductsChart.destroy();
+        }
+        
+        topProductsChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: data.map(d => d.name.substring(0, 20) + (d.name.length > 20 ? '...' : '')),
+                datasets: [{
+                    label: 'Units Sold',
+                    data: data.map(d => d.quantity),
+                    backgroundColor: [
+                        '#0d6efd',
+                        '#0dcaf0',
+                        '#198754',
+                        '#ffc107',
+                        '#dc3545'
+                    ],
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                indexAxis: 'y',
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    x: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+    }
+
+    // Delivery Performance Chart
+    function updateDeliveryChart(data) {
+        const ctx = document.getElementById('deliveryChart').getContext('2d');
+        
+        if (deliveryChart) {
+            deliveryChart.destroy();
+        }
+        
+        deliveryChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['Delivered', 'Late', 'Pending'],
+                datasets: [{
+                    data: [data.on_time, data.late, data.pending],
+                    backgroundColor: ['#198754', '#dc3545', '#ffc107'],
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+    }
+
+    // Apply filters button
+    document.getElementById('applyFilters').addEventListener('click', fetchDashboardData);
+
+    // Initial load
+    document.addEventListener('DOMContentLoaded', fetchDashboardData);
+</script>
+
+<style>
+    .dashboard-container {
+        animation: fadeIn 0.3s ease-in;
+    }
+    
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    
+    .card {
+        transition: transform 0.2s, box-shadow 0.2s;
+    }
+    
+    .card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1) !important;
+    }
+    
+    .input-group-text {
+        color: #6c757d;
+        font-size: 0.875rem;
+    }
+    
+    .input-group {
+        min-width: 140px;
+    }
+    
+    #dateRangeFilter, #rdcFilter {
+        cursor: pointer;
+        font-size: 0.875rem;
+    }
+    
+    @media (max-width: 768px) {
+        .d-flex.justify-content-between {
+            flex-direction: column;
+            align-items: flex-start !important;
+        }
+        
+        .d-flex.gap-2 {
+            flex-wrap: wrap;
+            width: 100%;
+        }
+        
+        .input-group {
+            flex: 1;
+            min-width: 120px;
+        }
+    }
+</style>
+{% endblock %}

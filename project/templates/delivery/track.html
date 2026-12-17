@@ -1,0 +1,256 @@
+{% extends "partials/base.html" %}
+{% block title %}Track Delivery - ISDN{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <h2 class="mb-4"><i class="fas fa-map-marker-alt me-2"></i>Track Your Delivery</h2>
+            
+            <!-- Delivery Status Card -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-md-6">
+                            <h4>Delivery: {{ delivery.delivery_ref }}</h4>
+                            <p class="text-muted mb-0">
+                                {% if delivery.status == 'Pending' %}
+                                <span class="badge bg-secondary">Pending</span>
+                                {% elif delivery.status == 'Assigned' %}
+                                <span class="badge bg-primary">Assigned</span>
+                                {% elif delivery.status in ['In Transit', 'Out for Delivery'] %}
+                                <span class="badge bg-info">In Transit</span>
+                                {% elif delivery.status == 'Delivered' %}
+                                <span class="badge bg-success">Delivered</span>
+                                {% elif delivery.status == 'Failed' %}
+                                <span class="badge bg-danger">Failed</span>
+                                {% else %}
+                                <span class="badge bg-warning">{{ delivery.status }}</span>
+                                {% endif %}
+                            </p>
+                        </div>
+                        <div class="col-md-6 text-md-end">
+                            {% if delivery.driver %}
+                            <p class="mb-1"><strong>Driver:</strong> {{ delivery.driver.name }}</p>
+                            <p class="mb-0"><strong>Contact:</strong> {{ delivery.driver.phone }}</p>
+                            {% else %}
+                            <p class="text-muted">Driver will be assigned soon</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Map -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Live Tracking</h5>
+                </div>
+                <div class="card-body p-0">
+                    <div id="map" style="height: 450px; width: 100%;"></div>
+                </div>
+            </div>
+            
+            <!-- Order Details -->
+            <div class="row">
+                <div class="col-md-6 mb-4">
+                    <div class="card h-100">
+                        <div class="card-header">
+                            <h5 class="mb-0">Order Details</h5>
+                        </div>
+                        <div class="card-body">
+                            <p class="mb-1"><strong>Order Ref:</strong> {{ delivery.order.order_ref }}</p>
+                            <p class="mb-1"><strong>Delivery Address:</strong></p>
+                            <p class="text-muted">{{ delivery.order.delivery_address }}</p>
+                            <p class="mb-1"><strong>Total Amount:</strong> Rs {{ delivery.order.total_amount }}</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 mb-4">
+                    <div class="card h-100">
+                        <div class="card-header">
+                            <h5 class="mb-0">Delivery Timeline</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="timeline">
+                                {% if delivery.scheduled_date %}
+                                <div class="timeline-item">
+                                    <div class="timeline-marker bg-primary"></div>
+                                    <div class="timeline-content">
+                                        <p class="mb-0"><strong>Scheduled</strong></p>
+                                        <p class="text-muted mb-0">{{ delivery.scheduled_date.strftime('%Y-%m-%d') }} {{ delivery.scheduled_time or '' }}</p>
+                                    </div>
+                                </div>
+                                {% endif %}
+                                
+                                {% if delivery.picked_up_at %}
+                                <div class="timeline-item">
+                                    <div class="timeline-marker bg-info"></div>
+                                    <div class="timeline-content">
+                                        <p class="mb-0"><strong>Picked Up</strong></p>
+                                        <p class="text-muted mb-0">{{ delivery.picked_up_at.strftime('%Y-%m-%d %H:%M') }}</p>
+                                    </div>
+                                </div>
+                                {% endif %}
+                                
+                                {% if delivery.delivered_at %}
+                                <div class="timeline-item">
+                                    <div class="timeline-marker bg-success"></div>
+                                    <div class="timeline-content">
+                                        <p class="mb-0"><strong>Delivered</strong></p>
+                                        <p class="text-muted mb-0">{{ delivery.delivered_at.strftime('%Y-%m-%d %H:%M') }}</p>
+                                    </div>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Location Updates -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Recent Updates</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <tbody>
+                                {% for update in location_history %}
+                                <tr>
+                                    <td style="width: 150px;">{{ update.timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
+                                    <td>{{ update.status or '-' }}</td>
+                                    <td>
+                                        {% if update.latitude and update.longitude %}
+                                        {{ "%.4f"|format(update.latitude) }}, {{ "%.4f"|format(update.longitude) }}
+                                        {% endif %}
+                                        {% if update.address %}<br><small>{{ update.address }}</small>{% endif %}
+                                    </td>
+                                    <td>{{ update.notes or '-' }}</td>
+                                </tr>
+                                {% else %}
+                                <tr>
+                                    <td colspan="4" class="text-center">No updates yet</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Google Maps API -->
+<script src="https://maps.googleapis.com/maps/api/js?key={{ api_key }}&libraries=places"></script>
+<script>
+let map;
+let originMarker, destinationMarker, driverMarker;
+
+function initMap() {
+    const originLat = {{ delivery.origin_lat if delivery.origin_lat else 6.9271 }};
+    const originLng = {{ delivery.origin_lng if delivery.origin_lng else 79.8612 }};
+    const destLat = {{ delivery.destination_lat if delivery.destination_lat else 6.9271 }};
+    const destLng = {{ delivery.destination_lng if delivery.destination_lng else 79.8612 }};
+    const currentLat = {{ delivery.current_lat if delivery.current_lat else 'null' }};
+    const currentLng = {{ delivery.current_lng if delivery.current_lng else 'null' }};
+    
+    map = new google.maps.Map(document.getElementById('map'), {
+        zoom: 13,
+        center: { lat: destLat, lng: destLng }
+    });
+    
+    // Origin marker
+    originMarker = new google.maps.Marker({
+        position: { lat: originLat, lng: originLng },
+        map: map,
+        title: 'Warehouse',
+        icon: {
+            path: google.maps.SymbolPath.CIRCLE,
+            scale: 10,
+            fillColor: '#4285F4',
+            fillOpacity: 1,
+            strokeColor: '#ffffff',
+            strokeWeight: 2
+        }
+    });
+    
+    // Destination marker
+    destinationMarker = new google.maps.Marker({
+        position: { lat: destLat, lng: destLng },
+        map: map,
+        title: 'Your Delivery Address',
+        icon: {
+            path: google.maps.SymbolPath.CIRCLE,
+            scale: 10,
+            fillColor: '#34A853',
+            fillOpacity: 1,
+            strokeColor: '#ffffff',
+            strokeWeight: 2
+        }
+    });
+    
+    // Driver marker
+    if (currentLat && currentLng) {
+        driverMarker = new google.maps.Marker({
+            position: { lat: currentLat, lng: currentLng },
+            map: map,
+            title: 'Driver Location',
+            icon: {
+                url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="#FF5722"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>'),
+                scaledSize: new google.maps.Size(40, 40)
+            }
+        });
+    }
+    
+    // Draw route
+    const directionsService = new google.maps.DirectionsService();
+    const directionsRenderer = new google.maps.DirectionsRenderer({
+        map: map,
+        suppressMarkers: true
+    });
+    
+    directionsService.route({
+        origin: { lat: originLat, lng: originLng },
+        destination: { lat: destLat, lng: destLng },
+        travelMode: google.maps.TravelMode.DRIVING
+    }, function(result, status) {
+        if (status == 'OK') {
+            directionsRenderer.setDirections(result);
+        }
+    });
+}
+
+window.onload = initMap;
+</script>
+
+<style>
+.timeline {
+    position: relative;
+    padding-left: 20px;
+}
+.timeline-item {
+    position: relative;
+    padding-left: 20px;
+    padding-bottom: 20px;
+    border-left: 2px solid #dee2e6;
+}
+.timeline-item:last-child {
+    border-left: none;
+    padding-bottom: 0;
+}
+.timeline-marker {
+    position: absolute;
+    left: -6px;
+    top: 0;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+}
+.timeline-content {
+    padding-left: 10px;
+}
+</style>
+{% endblock %}

@@ -1,0 +1,143 @@
+{% extends "partials/base.html" %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="mb-0">User Details</h2>
+        <a href="{{ url_for('admin.users') }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Back to Users
+        </a>
+    </div>
+
+    <div class="row">
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-body text-center">
+                    <img src="https://ui-avatars.com/api/?name={{ user.username }}&background=008080&color=fff&size=150" 
+                         alt="{{ user.username }}" class="rounded-circle mb-3" width="120" height="120">
+                    <h4>{{ user.full_name }}</h4>
+                    <p class="text-muted">{{ user.role.role_name }}</p>
+                    {% if user.emp_status == 'Active' %}
+                    <span class="badge bg-success">{{ user.emp_status }}</span>
+                    {% elif user.emp_status == 'Inactive' %}
+                    <span class="badge bg-secondary">{{ user.emp_status }}</span>
+                    {% elif user.emp_status == 'On Leave' %}
+                    <span class="badge bg-warning">{{ user.emp_status }}</span>
+                    {% else %}
+                    <span class="badge bg-danger">{{ user.emp_status }}</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">User Information</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label text-muted">Employee ID</label>
+                            <p class="fw-bold">{{ user.emp_id }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-muted">Username</label>
+                            <p class="fw-bold">{{ user.username }}</p>
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label text-muted">Full Name</label>
+                            <p class="fw-bold">{{ user.full_name }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-muted">Email</label>
+                            <p class="fw-bold">{{ user.email or 'Not provided' }}</p>
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label text-muted">Date of Birth</label>
+                            <p class="fw-bold">{{ user.dob.strftime('%Y-%m-%d') }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-muted">Gender</label>
+                            <p class="fw-bold">{{ user.gender or 'Not provided' }}</p>
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label text-muted">Contact</label>
+                            <p class="fw-bold">{{ user.contact }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-muted">Role</label>
+                            <p class="fw-bold">{{ user.role.role_name }}</p>
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label text-muted">Employment Status</label>
+                            <p class="fw-bold">{{ user.emp_status }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-muted">Joined Date</label>
+                            <p class="fw-bold">{{ user.joined_date.strftime('%Y-%m-%d') }}</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <a href="{{ url_for('admin.edit_user', user_id=user.id) }}" class="btn btn-warning">
+                        <i class="fas fa-edit me-2"></i>Edit User
+                    </a>
+                    <a href="{{ url_for('admin.change_password', user_id=user.id) }}" class="btn btn-secondary">
+                        <i class="fas fa-key me-2"></i>Change Password
+                    </a>
+                    {% if user.id != current_user.id %}
+                    <button type="button" class="btn btn-danger float-end" 
+                            onclick="confirmDelete({{ user.id }}, '{{ user.full_name }}')">
+                        <i class="fas fa-trash me-2"></i>Delete User
+                    </button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Confirm Delete</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to delete user <strong id="deleteUserName"></strong>?</p>
+                <p class="text-danger">This action cannot be undone.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form id="deleteForm" method="POST">
+                    <button type="submit" class="btn btn-danger">Delete</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function confirmDelete(userId, userName) {
+    document.getElementById('deleteUserName').textContent = userName;
+    document.getElementById('deleteForm').action = '/admin/users/' + userId + '/delete';
+    var deleteModal = new bootstrap.Modal(document.getElementById('deleteModal'));
+    deleteModal.show();
+}
+</script>
+{% endblock %}

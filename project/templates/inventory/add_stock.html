@@ -1,0 +1,237 @@
+{% extends "partials/base.html" %}
+
+{% block title %} - Add Stock{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1">Add / Adjust Stock</h2>
+            <p class="text-muted mb-0">Record stock receipts, removals, and adjustments with full audit trail</p>
+        </div>
+        <a href="{{ url_for('inventory.view_inventory') }}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left me-1"></i> Back to Inventory
+        </a>
+    </div>
+
+    <div class="row g-4">
+        <!-- Stock Entry Form -->
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white py-3">
+                    <h5 class="mb-0"><i class="fas fa-plus-circle me-2 text-primary"></i>Stock Entry</h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('inventory.add_stock') }}" id="addStockForm">
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Movement Type <span class="text-danger">*</span></label>
+                            <div class="btn-group w-100" role="group">
+                                <input type="radio" class="btn-check" name="movement_type" id="typeIn" value="IN" checked>
+                                <label class="btn btn-outline-success" for="typeIn">
+                                    <i class="fas fa-arrow-down me-1"></i> Stock In
+                                </label>
+                                <input type="radio" class="btn-check" name="movement_type" id="typeOut" value="OUT">
+                                <label class="btn btn-outline-danger" for="typeOut">
+                                    <i class="fas fa-arrow-up me-1"></i> Stock Out
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">RDC Location <span class="text-danger">*</span></label>
+                            <select name="rdc_id" class="form-select" id="rdcSelect" required>
+                                <option value="">Select RDC</option>
+                                {% for rdc in rdcs %}
+                                <option value="{{ rdc.rdc_id }}">{{ rdc.name }} — {{ rdc.location }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Product <span class="text-danger">*</span></label>
+                            <select name="product_id" class="form-select" id="productSelect" required>
+                                <option value="">Select product</option>
+                                {% for p in products %}
+                                <option value="{{ p.product_id }}" data-sku="{{ p.sku }}">
+                                    {{ p.sku }} — {{ p.name }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <!-- Current Stock Display -->
+                        <div class="mb-3" id="currentStockCard" style="display:none;">
+                            <div class="alert alert-light border d-flex justify-content-between align-items-center mb-0">
+                                <span><i class="fas fa-box me-2"></i>Current Stock:</span>
+                                <span class="fw-bold fs-5" id="currentStockValue">—</span>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label fw-semibold">Quantity <span class="text-danger">*</span></label>
+                                <input type="number" name="quantity" class="form-control" id="quantityInput"
+                                       min="1" required placeholder="Enter quantity">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label fw-semibold">Reorder Level</label>
+                                <input type="number" name="reorder_level" class="form-control"
+                                       min="0" value="10" placeholder="Low stock threshold">
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Reason / Notes <span class="text-danger">*</span></label>
+                            <textarea name="reason" class="form-control" rows="3" required
+                                      placeholder="Describe the reason for this stock movement (e.g., New delivery from supplier, Damaged goods removal, Stock count correction)"></textarea>
+                        </div>
+
+                        <!-- Preview -->
+                        <div class="alert alert-info border-0 small" id="previewCard" style="display:none;">
+                            <i class="fas fa-info-circle me-1"></i>
+                            <strong>Preview:</strong>
+                            <span id="previewText"></span>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100 py-2" id="submitBtn">
+                            <i class="fas fa-save me-1"></i> Record Stock Movement
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Activity -->
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="fas fa-history me-2 text-muted"></i>Recent Stock Movements</h5>
+                    <span class="badge bg-secondary">{{ recent_movements|length }} entries</span>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Date &amp; Time</th>
+                                    <th>Type</th>
+                                    <th>Product</th>
+                                    <th>RDC</th>
+                                    <th class="text-center">Change</th>
+                                    <th class="text-center">Result</th>
+                                    <th>Reason</th>
+                                    <th>By</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% if recent_movements %}
+                                    {% for m in recent_movements %}
+                                    <tr>
+                                        <td class="small text-muted">
+                                            {{ m.created_at.strftime('%d %b %Y %H:%M') }}
+                                        </td>
+                                        <td>
+                                            {% if m.movement_type == 'IN' %}
+                                                <span class="badge bg-success">IN</span>
+                                            {% elif m.movement_type == 'OUT' %}
+                                                <span class="badge bg-danger">OUT</span>
+                                            {% else %}
+                                                <span class="badge bg-info">ADJ</span>
+                                            {% endif %}
+                                        </td>
+                                        <td class="small">{{ m.inventory.product.name }}</td>
+                                        <td class="small">{{ m.inventory.rdc.name }}</td>
+                                        <td class="text-center fw-bold {{ 'text-success' if m.quantity_change > 0 else 'text-danger' }}">
+                                            {{ '+' if m.quantity_change > 0 else '' }}{{ m.quantity_change }}
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="text-muted">{{ m.quantity_before }}</span>
+                                            <i class="fas fa-arrow-right mx-1 text-muted small"></i>
+                                            <span class="fw-bold">{{ m.quantity_after }}</span>
+                                        </td>
+                                        <td class="small text-truncate" style="max-width:150px;" title="{{ m.reason }}">
+                                            {{ m.reason or '—' }}
+                                        </td>
+                                        <td class="small">{{ m.user.full_name }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                {% else %}
+                                    <tr>
+                                        <td colspan="8" class="text-center text-muted py-4">
+                                            <i class="fas fa-inbox fa-2x mb-2 d-block"></i>
+                                            No stock movements recorded yet
+                                        </td>
+                                    </tr>
+                                {% endif %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const rdcSelect = document.getElementById('rdcSelect');
+const productSelect = document.getElementById('productSelect');
+const quantityInput = document.getElementById('quantityInput');
+const currentStockCard = document.getElementById('currentStockCard');
+const currentStockValue = document.getElementById('currentStockValue');
+const previewCard = document.getElementById('previewCard');
+const previewText = document.getElementById('previewText');
+
+function fetchCurrentStock() {
+    const productId = productSelect.value;
+    const rdcId = rdcSelect.value;
+
+    if (productId && rdcId) {
+        fetch(`{{ url_for('inventory.api_stock_level') }}?product_id=${productId}&rdc_id=${rdcId}`)
+            .then(r => r.json())
+            .then(data => {
+                currentStockCard.style.display = 'block';
+                currentStockValue.textContent = data.quantity;
+                if (data.is_low_stock) {
+                    currentStockValue.className = 'fw-bold fs-5 text-danger';
+                } else {
+                    currentStockValue.className = 'fw-bold fs-5 text-success';
+                }
+            })
+            .catch(() => {
+                currentStockCard.style.display = 'none';
+            });
+    } else {
+        currentStockCard.style.display = 'none';
+    }
+}
+
+function updatePreview() {
+    const productOpt = productSelect.options[productSelect.selectedIndex];
+    const rdcOpt = rdcSelect.options[rdcSelect.selectedIndex];
+    const qty = quantityInput.value;
+    const type = document.querySelector('input[name="movement_type"]:checked');
+
+    if (productOpt.value && rdcOpt.value && qty && type) {
+        const action = type.value === 'IN' ? 'Add' : 'Remove';
+        previewCard.style.display = 'block';
+        previewText.textContent = `${action} ${qty} units of "${productOpt.text.trim()}" at ${rdcOpt.text.split('—')[0].trim()}`;
+    } else {
+        previewCard.style.display = 'none';
+    }
+}
+
+rdcSelect.addEventListener('change', () => { fetchCurrentStock(); updatePreview(); });
+productSelect.addEventListener('change', () => { fetchCurrentStock(); updatePreview(); });
+quantityInput.addEventListener('input', updatePreview);
+document.querySelectorAll('input[name="movement_type"]').forEach(r => r.addEventListener('change', updatePreview));
+
+document.getElementById('addStockForm').addEventListener('submit', function(e) {
+    const btn = document.getElementById('submitBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Processing...';
+});
+</script>
+{% endblock %}

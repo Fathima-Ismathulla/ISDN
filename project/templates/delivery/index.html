@@ -1,0 +1,137 @@
+{% extends "partials/base.html" %}
+{% block title %}Delivery Management - ISDN{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-truck me-2"></i>Delivery Management</h2>
+        <a href="{{ url_for('delivery.orders_ready') }}" class="btn btn-primary">
+            <i class="fas fa-plus me-2"></i>Assign New Delivery
+        </a>
+    </div>
+    
+    <!-- Statistics Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <h5 class="card-title">Total Deliveries</h5>
+                    <h2 class="mb-0">{{ stats.total }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-warning text-dark">
+                <div class="card-body">
+                    <h5 class="card-title">Pending</h5>
+                    <h2 class="mb-0">{{ stats.pending }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-info text-white">
+                <div class="card-body">
+                    <h5 class="card-title">In Transit</h5>
+                    <h2 class="mb-0">{{ stats.in_transit }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-success text-white">
+                <div class="card-body">
+                    <h5 class="card-title">Delivered</h5>
+                    <h2 class="mb-0">{{ stats.delivered }}</h2>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Filter -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="GET" class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label">Filter by Status</label>
+                    <select name="status" class="form-select" onchange="this.form.submit()">
+                        <option value="">All Statuses</option>
+                        <option value="Pending" {% if selected_status == 'Pending' %}selected{% endif %}>Pending</option>
+                        <option value="Assigned" {% if selected_status == 'Assigned' %}selected{% endif %}>Assigned</option>
+                        <option value="In Transit" {% if selected_status == 'In Transit' %}selected{% endif %}>In Transit</option>
+                        <option value="Out for Delivery" {% if selected_status == 'Out for Delivery' %}selected{% endif %}>Out for Delivery</option>
+                        <option value="Delivered" {% if selected_status == 'Delivered' %}selected{% endif %}>Delivered</option>
+                        <option value="Failed" {% if selected_status == 'Failed' %}selected{% endif %}>Failed</option>
+                    </select>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Deliveries Table -->
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0">All Deliveries</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Delivery Ref</th>
+                            <th>Order Ref</th>
+                            <th>Customer</th>
+                            <th>Driver</th>
+                            <th>Vehicle</th>
+                            <th>Status</th>
+                            <th>Scheduled</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for d in deliveries %}
+                        <tr>
+                            <td><strong>{{ d.delivery_ref }}</strong></td>
+                            <td>{{ d.order.order_ref }}</td>
+                            <td>{{ d.order.user.full_name }}</td>
+                            <td>{{ d.driver.name if d.driver else '-' }}</td>
+                            <td>{{ d.vehicle.vehicle_name if d.vehicle else '-' }}</td>
+                            <td>
+                                {% if d.status == 'Pending' %}
+                                <span class="badge bg-secondary">{{ d.status }}</span>
+                                {% elif d.status == 'Assigned' %}
+                                <span class="badge bg-primary">{{ d.status }}</span>
+                                {% elif d.status in ['In Transit', 'Out for Delivery'] %}
+                                <span class="badge bg-info">{{ d.status }}</span>
+                                {% elif d.status == 'Delivered' %}
+                                <span class="badge bg-success">{{ d.status }}</span>
+                                {% elif d.status == 'Failed' %}
+                                <span class="badge bg-danger">{{ d.status }}</span>
+                                {% else %}
+                                <span class="badge bg-warning">{{ d.status }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if d.scheduled_date %}
+                                {{ d.scheduled_date.strftime('%Y-%m-%d') }}
+                                {% else %}
+                                -
+                                {% endif %}
+                            </td>
+                            <td>
+                                <a href="{{ url_for('delivery.view_delivery', delivery_id=d.delivery_id) }}" 
+                                   class="btn btn-sm btn-primary">
+                                    <i class="fas fa-eye"></i> View
+                                </a>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="8" class="text-center py-4">No deliveries found</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

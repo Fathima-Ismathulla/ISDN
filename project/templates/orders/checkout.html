@@ -1,0 +1,150 @@
+{% extends "partials/base.html" %}
+
+{% block title %} - Process Order{% endblock %}
+
+{% block head %}
+{{ super() }}
+<script src="https://maps.googleapis.com/maps/api/js?key={{ api_key|default('AIzaSyBRA5PobArE39mFtZJa5FuoXttX5rtIh_Q') }}&libraries=places"></script>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="mb-4">
+        <h2 class="mb-1">Process Order</h2>
+        <p class="text-muted mb-0">Review your order and complete checkout</p>
+    </div>
+
+    {% if cart_empty|default(False) or not items %}
+    <div class="card border-0 shadow-sm">
+        <div class="card-body text-center py-5">
+            <i class="fas fa-shopping-cart fa-4x text-muted mb-3"></i>
+            <h5 class="text-muted">Your cart is empty</h5>
+            <p class="text-muted mb-4">Add products to your cart before processing an order.</p>
+            <div class="d-flex gap-2 justify-content-center">
+                <a href="{{ url_for('orders.browse_products') }}" class="btn btn-primary">
+                    <i class="fas fa-shopping-bag me-1"></i> Browse Products
+                </a>
+                <a href="{{ url_for('orders.cart') }}" class="btn btn-outline-secondary">
+                    <i class="fas fa-cart-plus me-1"></i> View Cart
+                </a>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3">
+                    <h5 class="mb-0"><i class="fas fa-list me-2"></i>Order Summary</h5>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Product</th>
+                                    <th>RDC</th>
+                                    <th class="text-center">Qty</th>
+                                    <th class="text-end">Unit Price</th>
+                                    <th class="text-end">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in items %}
+                                <tr>
+                                    <td class="fw-semibold">{{ item.product.name }}</td>
+                                    <td><i class="fas fa-warehouse me-1 text-muted"></i>{{ item.rdc.name }}</td>
+                                    <td class="text-center">{{ item.quantity }}</td>
+                                    <td class="text-end">Rs {{ "{:,.2f}".format(item.unit_price) }}</td>
+                                    <td class="text-end fw-bold">Rs {{ "{:,.2f}".format(item.line_total) }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white py-3">
+                    <h5 class="mb-0"><i class="fas fa-credit-card me-2"></i>Checkout</h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('orders.process_order') }}">
+                        <div class="mb-3">
+                            <label class="form-label">Delivery Address</label>
+                            <textarea name="delivery_address" id="delivery_address" class="form-control" rows="3" placeholder="Enter delivery address..." onchange="geocodeAddress()"></textarea>
+                        </div>
+                        <input type="hidden" name="delivery_lat" id="delivery_lat">
+                        <input type="hidden" name="delivery_lng" id="delivery_lng">
+                        <div class="mb-3" id="coordinates-display" style="display:none;">
+                            <div class="alert alert-info py-2 small">
+                                <i class="fas fa-map-marker-alt me-1"></i>
+                                <span id="coords-text"></span>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Notes</label>
+                            <textarea name="notes" class="form-control" rows="2" placeholder="Optional order notes..."></textarea>
+                        </div>
+                        <hr>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="text-muted">Primary RDC</span>
+                            <span>{{ primary_rdc.name }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-3">
+                            <span class="fw-bold">Order Total</span>
+                            <span class="fs-4 fw-bold text-primary">Rs {{ "{:,.2f}".format(total) }}</span>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <a href="{{ url_for('orders.cart') }}" class="btn btn-outline-secondary flex-grow-1">Back to Cart</a>
+                            <button type="submit" class="btn btn-primary flex-grow-1">
+                                <i class="fas fa-check me-1"></i> Place Order
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+// Google Maps Geocoding API
+const GOOGLE_MAPS_API_KEY = '{{ api_key|default("AIzaSyBRA5PobArE39mFtZJa5FuoXttX5rtIh_Q") }}';
+
+function geocodeAddress() {
+    const address = document.getElementById('delivery_address').value;
+    if (!address || address.trim().length < 5) {
+        document.getElementById('coordinates-display').style.display = 'none';
+        document.getElementById('delivery_lat').value = '';
+        document.getElementById('delivery_lng').value = '';
+        return;
+    }
+    
+    // Use Google Geocoding API
+    const geocoder = new google.maps.Geocoder();
+    geocoder.geocode({ 'address': address + ', Sri Lanka' }, function(results, status) {
+        if (status === 'OK' && results[0]) {
+            const location = results[0].geometry.location;
+            const lat = location.lat();
+            const lng = location.lng();
+            
+            document.getElementById('delivery_lat').value = lat;
+            document.getElementById('delivery_lng').value = lng;
+            document.getElementById('coords-text').textContent = 
+                'Location detected: ' + lat.toFixed(5) + ', ' + lng.toFixed(5);
+            document.getElementById('coordinates-display').style.display = 'block';
+        } else {
+            // Geocoding failed, clear coordinates
+            document.getElementById('delivery_lat').value = '';
+            document.getElementById('delivery_lng').value = '';
+            document.getElementById('coordinates-display').style.display = 'none';
+            console.log('Geocoding failed: ' + status);
+        }
+    });
+}
+</script>
+{% endblock %}

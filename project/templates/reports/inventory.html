@@ -1,0 +1,247 @@
+{% extends "partials/base.html" %}
+{% block title %}Inventory Report - ISDN{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="mb-0"><i class="fas fa-boxes me-2"></i>Inventory Report</h2>
+        <div class="btn-group">
+            <a href="{{ url_for('reports.export_inventory_pdf', rdc_id=selected_rdc or '', category_id=selected_category or '', low_stock='1' if low_stock_only else '0') }}" class="btn btn-danger">
+                <i class="fas fa-file-pdf me-2"></i>Export PDF
+            </a>
+            <a href="{{ url_for('reports.export_inventory_excel', rdc_id=selected_rdc or '', category_id=selected_category or '', low_stock='1' if low_stock_only else '0') }}" class="btn btn-success">
+                <i class="fas fa-file-excel me-2"></i>Export Excel
+            </a>
+        </div>
+    </div>
+    
+    <!-- Filters -->
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body">
+            <form method="GET" action="{{ url_for('reports.inventory_report') }}" class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label">RDC</label>
+                    <select name="rdc_id" class="form-select">
+                        <option value="">All RDCs</option>
+                        {% for rdc in rdcs %}
+                        <option value="{{ rdc.rdc_id }}" {{ 'selected' if selected_rdc == rdc.rdc_id|string }}>{{ rdc.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Category</label>
+                    <select name="category_id" class="form-select">
+                        <option value="">All Categories</option>
+                        {% for cat in categories %}
+                        <option value="{{ cat.category_id }}" {{ 'selected' if selected_category == cat.category_id|string }}>{{ cat.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Stock Level</label>
+                    <select name="low_stock" class="form-select">
+                        <option value="">All Items</option>
+                        <option value="1" {{ 'selected' if low_stock_only }}>Low Stock Only</option>
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-filter me-2"></i>Filter
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Summary Table -->
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-white py-3">
+            <h5 class="mb-0">Inventory Summary</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Total Items</th>
+                            <th>Low Stock Items</th>
+                            <th>Out of Stock</th>
+                            <th>Total Value</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>{{ total_items }}</strong></td>
+                            <td><strong class="text-warning">{{ low_stock_count }}</strong></td>
+                            <td><strong class="text-danger">{{ out_of_stock_count }}</strong></td>
+                            <td><strong>${{ "%.2f"|format(total_value) }}</strong></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Category Breakdown Table -->
+    <div class="card shadow-sm border-0 mt-4">
+        <div class="card-header bg-white py-3">
+            <h5 class="mb-0">Inventory by Category</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Category</th>
+                            <th>Total Quantity</th>
+                            <th>Total Value</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for category, data in category_stats.items() %}
+                        <tr>
+                            <td>{{ category }}</td>
+                            <td>{{ data.quantity }}</td>
+                            <td>${{ "%.2f"|format(data.value) }}</td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="3" class="text-center text-muted">No data available</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Transfer Status Table -->
+    <div class="card shadow-sm border-0 mt-4">
+        <div class="card-header bg-white py-3">
+            <h5 class="mb-0">Stock Transfer Status</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Status</th>
+                            <th>Count</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for status, count in transfer_stats %}
+                        <tr>
+                            <td>
+                                <span class="badge bg-{{ 'success' if status == 'Completed' else 'warning' if status == 'Pending' else 'info' if status == 'In Transit' else 'secondary' }}">
+                                    {{ status }}
+                                </span>
+                            </td>
+                            <td>{{ count }}</td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="2" class="text-center text-muted">No transfers found</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Recent Stock Movements Table -->
+    <div class="card shadow-sm border-0 mt-4">
+        <div class="card-header bg-white py-3">
+            <h5 class="mb-0">Recent Stock Movements (Last 30 Days)</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Date</th>
+                            <th>Product</th>
+                            <th>RDC</th>
+                            <th>Movement Type</th>
+                            <th>Quantity</th>
+                            <th>Reference</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for movement, product_name, rdc_id, rdc_name in recent_movements %}
+                        <tr>
+                            <td>{{ movement.created_at.strftime('%Y-%m-%d') }}</td>
+                            <td>{{ product_name }}</td>
+                            <td>{{ rdc_name }}</td>
+                            <td>
+                                <span class="badge bg-{{ 'success' if movement.movement_type == 'IN' else 'danger' if movement.movement_type == 'OUT' else 'info' }}">
+                                    {{ movement.movement_type }}
+                                </span>
+                            </td>
+                            <td>{{ movement.quantity_change }}</td>
+                            <td>{{ movement.reference_type or '-' }} #{{ movement.reference_id or '-' }}</td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center text-muted">No recent movements</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Inventory Items Table -->
+    <div class="card shadow-sm border-0 mt-4">
+        <div class="card-header bg-white py-3">
+            <h5 class="mb-0">Inventory Items</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Product</th>
+                            <th>SKU</th>
+                            <th>RDC</th>
+                            <th>Quantity</th>
+                            <th>Reorder Level</th>
+                            <th>Unit Price</th>
+                            <th>Total Value</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in inventory_items %}
+                        <tr>
+                            <td>{{ item.product.name }}</td>
+                            <td>{{ item.product.sku or '-' }}</td>
+                            <td>{{ item.rdc.name }}</td>
+                            <td>{{ item.quantity }}</td>
+                            <td>{{ item.reorder_level }}</td>
+                            <td>${{ "%.2f"|format(item.product.unit_price) }}</td>
+                            <td>${{ "%.2f"|format(item.quantity * item.product.unit_price) }}</td>
+                            <td>
+                                {% if item.quantity == 0 %}
+                                <span class="badge bg-danger">Out of Stock</span>
+                                {% elif item.quantity <= item.reorder_level %}
+                                <span class="badge bg-warning">Low Stock</span>
+                                {% else %}
+                                <span class="badge bg-success">In Stock</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="8" class="text-center text-muted">No inventory items found</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
